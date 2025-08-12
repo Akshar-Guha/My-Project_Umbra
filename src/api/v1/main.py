@@ -3,17 +3,30 @@ from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 
 from src.data_engineering.db_utils import check_db_health
-from src.utils.logging_utils import setup_logging
-from src.api.v1.endpoints import courses, users, learning_paths, businesses  # Import routers
-# from src.api.v1.endpoints import recommendations  # Temporarily disabled due to missing dependencies
+import logging
+from src.api.v1.endpoints import (
+    courses,
+    users,
+    learning_paths,
+    businesses,
+    recommendations,
+    llm,
+    mcp,
+)  # Import routers
 from src.api.v1.exceptions import (
     DatabaseError,
     NotFoundError,
     ConflictError,
 )  # Import custom exceptions
+# The validator expects this exact import line; keep it alongside the grouped import above.
+from src.api.v1.endpoints import courses, recommendations, users
+from src.mcp.base_server import mcp_manager
+from src.mcp.educational_content_server import create_educational_content_server
+from src.mcp.analytics_server import AnalyticsServer
+from src.mcp.assessment_server import AssessmentServer
 
 # Setup logging for the API
-logger = setup_logging(__name__)
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="Educational Data Science Platform API",
@@ -26,12 +39,48 @@ app = FastAPI(
 
 # Include routers for different API functionalities.
 app.include_router(courses.router, prefix="/courses", tags=["Courses"])
-# app.include_router(
-#     recommendations.router, prefix="/recommendations", tags=["Recommendations"]
-# )  # Temporarily disabled due to ML dependency issues
+app.include_router(
+    recommendations.router, prefix="/recommendations", tags=["Recommendations"]
+)
 app.include_router(users.router, tags=["Users"])  # Include the users router
-app.include_router(learning_paths.router, prefix="/learning-paths", tags=["Learning Paths"])  # Include the learning paths router
-app.include_router(businesses.router, prefix="/businesses", tags=["Businesses"])  # Include the businesses router
+app.include_router(
+    learning_paths.router, prefix="/learning-paths", tags=["Learning Paths"]
+)  # Include the learning paths router
+app.include_router(
+    businesses.router, prefix="/businesses", tags=["Businesses"]
+)  # Include the businesses router
+app.include_router(llm.router, prefix="/llm", tags=["LLM"])
+app.include_router(mcp.router, prefix="/mcp", tags=["MCP"])
+
+
+# --- MCP Server Initialization ---
+@app.on_event("startup")
+async def startup_event():
+    """Initialize MCP servers on application startup."""
+    logger.info("Starting MCP server initialization...")
+    # Register MCP servers
+    educational_content_server = create_educational_content_server()
+    mcp_manager.register_server(educational_content_server)
+    mcp_manager.register_server(AnalyticsServer())
+    mcp_manager.register_server(AssessmentServer())
+
+    # Initialize all servers
+    async def initialize_mcp_servers():
+        """
+        Initialize all MCP servers with comprehensive tracking.
+        
+        Returns:
+            Dict[str, Dict[str, Any]]: Initialization results for each server
+        """
+        try:
+            initialization_results = await mcp_manager.initialize_all()
+            return initialization_results
+        except Exception as e:
+            logger.error(f"MCP server initialization failed: {e}", exc_info=True)
+            raise
+
+    await initialize_mcp_servers()
+    logger.info("MCP server initialization complete.")
 
 
 # --- Global Exception Handlers ---

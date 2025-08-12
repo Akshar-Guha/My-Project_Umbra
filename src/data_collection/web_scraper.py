@@ -2,10 +2,10 @@
 import requests
 from bs4 import BeautifulSoup
 
-from src.utils.logging_utils import setup_logging  # Import the new logging utility
+import logging  # Import the new logging utility
 
 # Setup logging for the scraper
-logger = setup_logging(__name__)  # Use the reusable setup_logging function
+logger = logging.getLogger(__name__)
 
 
 def fetch_html_content(url: str) -> str | None:

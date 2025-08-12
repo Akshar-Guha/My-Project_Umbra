@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  user-db:
+    image: postgres:13-alpine
+    container_name: user-db-dev
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      POSTGRES_DB: ${POSTGRES_DB:-user_db}
+    ports:
+      - "5433:5432"
+    volumes:
+      - user_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-user} -d ${POSTGRES_DB:-user_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:6-alpine
+    container_name: redis-dev
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  user_service:
+    build:
+      context: .
+      dockerfile: services/user_service/Dockerfile
+    container_name: user-service-dev
+    depends_on:
+      user-db: 
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8001:8000"
+    environment:
+      - ENVIRONMENT=development
+      - PYTHONPATH=/app
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-user}:${POSTGRES_PASSWORD:-password}@user-db:5432/${POSTGRES_DB:-user_db}
+      - REDIS_URL=redis://redis:6379/0
+      - RABBITMQ_URL=
+    volumes:
+      - ./services/user_service:/app/services/user_service
+      - ./src:/app/src
+      - ./shared:/app/shared
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: frontend-dev
+    ports:
+      - "3000:80"
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8001
+      - VITE_USER_SERVICE_URL=http://localhost:8001
+    depends_on:
+      - user_service
+
+volumes:
+  user_db_data:

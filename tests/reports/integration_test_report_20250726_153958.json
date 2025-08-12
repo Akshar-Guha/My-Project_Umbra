@@ -1,0 +1,83 @@
+{
+  "summary": {
+    "total_tests": 16,
+    "passed": 0,
+    "failed": 16,
+    "success_rate": 0.0,
+    "duration_seconds": 32.8574,
+    "start_time": "2025-07-26T15:39:25.225920",
+    "end_time": "2025-07-26T15:39:58.083320"
+  },
+  "detailed_results": {
+    "api_gateway_health": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "service_discovery": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "mcp_educational": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "user-service_health": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "course-service_health": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "recommendation-service_health": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "business-service_health": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "notification-service_health": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "user_db_connectivity": {
+      "status": "fail",
+      "error": "Database URL for user_db is not configured."
+    },
+    "course_db_connectivity": {
+      "status": "fail",
+      "error": "Database URL for course_db is not configured."
+    },
+    "recommendation_db_connectivity": {
+      "status": "fail",
+      "error": "Database URL for recommendation_db is not configured."
+    },
+    "business_db_connectivity": {
+      "status": "fail",
+      "error": "Database URL for business_db is not configured."
+    },
+    "notification_db_connectivity": {
+      "status": "fail",
+      "error": "Database URL for notification_db is not configured."
+    },
+    "authentication_flow": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "webhook_system": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "rate_limiting": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    }
+  },
+  "recommendations": [
+    "Failed tests: api_gateway_health, service_discovery, mcp_educational, user-service_health, course-service_health, recommendation-service_health, business-service_health, notification-service_health, user_db_connectivity, course_db_connectivity, recommendation_db_connectivity, business_db_connectivity, notification_db_connectivity, authentication_flow, webhook_system, rate_limiting",
+    "Check service logs for detailed error messages",
+    "Verify all Docker containers are running",
+    "Check network connectivity between services"
+  ]
+}

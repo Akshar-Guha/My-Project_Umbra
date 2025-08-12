@@ -6,9 +6,9 @@ from typing import List, Optional
 from src.data_engineering.db_utils import get_db
 from src.api.v1 import crud, schemas
 from src.api.v1.security import get_current_user
-from src.utils.logging_utils import setup_logging
+import logging
 
-logger = setup_logging(__name__)
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -19,21 +19,25 @@ def get_learning_paths(
     limit: int = 100,
     category: Optional[str] = None,
     difficulty_level: Optional[str] = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     Retrieve learning paths with optional filtering.
     """
     try:
         learning_paths = crud.get_learning_paths(
-            db, skip=skip, limit=limit, category=category, difficulty_level=difficulty_level
+            db,
+            skip=skip,
+            limit=limit,
+            category=category,
+            difficulty_level=difficulty_level,
         )
         return learning_paths
     except Exception as e:
         logger.error(f"Error fetching learning paths: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to fetch learning paths"
+            detail="Failed to fetch learning paths",
         )
 
 
@@ -41,7 +45,7 @@ def get_learning_paths(
 def create_learning_path(
     learning_path: schemas.LearningPathCreate,
     db: Session = Depends(get_db),
-    current_user: schemas.User = Depends(get_current_user)
+    current_user: schemas.User = Depends(get_current_user),
 ):
     """
     Create a new learning path.
@@ -55,7 +59,7 @@ def create_learning_path(
         logger.error(f"Error creating learning path: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to create learning path"
+            detail="Failed to create learning path",
         )
 
 
@@ -67,8 +71,7 @@ def get_learning_path(path_id: int, db: Session = Depends(get_db)):
     learning_path = crud.get_learning_path_with_courses(db, path_id)
     if learning_path is None:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Learning path not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail="Learning path not found"
         )
     return learning_path
 
@@ -77,7 +80,7 @@ def get_learning_path(path_id: int, db: Session = Depends(get_db)):
 def enroll_in_learning_path(
     path_id: int,
     db: Session = Depends(get_db),
-    current_user: schemas.User = Depends(get_current_user)
+    current_user: schemas.User = Depends(get_current_user),
 ):
     """
     Enroll the current user in a learning path.
@@ -87,18 +90,17 @@ def enroll_in_learning_path(
         learning_path = crud.get_learning_path(db, path_id)
         if not learning_path:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Learning path not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Learning path not found"
             )
-        
+
         # Check if user is already enrolled
         existing_enrollment = crud.get_user_learning_path(db, current_user.id, path_id)
         if existing_enrollment:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="User is already enrolled in this learning path"
+                detail="User is already enrolled in this learning path",
             )
-        
+
         # Enroll user
         enrollment = crud.enroll_user_in_learning_path(db, current_user.id, path_id)
         return enrollment
@@ -108,7 +110,7 @@ def enroll_in_learning_path(
         logger.error(f"Error enrolling user in learning path: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to enroll in learning path"
+            detail="Failed to enroll in learning path",
         )
 
 
@@ -116,7 +118,7 @@ def enroll_in_learning_path(
 def get_user_learning_paths(
     user_id: int,
     db: Session = Depends(get_db),
-    current_user: schemas.User = Depends(get_current_user)
+    current_user: schemas.User = Depends(get_current_user),
 ):
     """
     Get all learning paths for a specific user.
@@ -125,9 +127,9 @@ def get_user_learning_paths(
     if current_user.id != user_id and current_user.role != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized to view these learning paths"
+            detail="Not authorized to view these learning paths",
         )
-    
+
     try:
         user_paths = crud.get_user_learning_paths(db, user_id)
         return user_paths
@@ -135,7 +137,7 @@ def get_user_learning_paths(
         logger.error(f"Error fetching user learning paths: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to fetch user learning paths"
+            detail="Failed to fetch user learning paths",
         )
 
 
@@ -146,7 +148,7 @@ def update_learning_path_progress(
     progress_percentage: float,
     current_course_id: Optional[int] = None,
     db: Session = Depends(get_db),
-    current_user: schemas.User = Depends(get_current_user)
+    current_user: schemas.User = Depends(get_current_user),
 ):
     """
     Update progress for a user's learning path.
@@ -155,9 +157,9 @@ def update_learning_path_progress(
     if current_user.id != user_id and current_user.role != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized to update this progress"
+            detail="Not authorized to update this progress",
         )
-    
+
     try:
         updated_path = crud.update_learning_path_progress(
             db, user_id, path_id, progress_percentage, current_course_id
@@ -165,7 +167,7 @@ def update_learning_path_progress(
         if not updated_path:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="User learning path not found"
+                detail="User learning path not found",
             )
         return {"message": "Progress updated successfully"}
     except HTTPException:
@@ -174,5 +176,5 @@ def update_learning_path_progress(
         logger.error(f"Error updating learning path progress: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to update progress"
+            detail="Failed to update progress",
         )

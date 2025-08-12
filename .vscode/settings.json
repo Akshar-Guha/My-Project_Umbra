@@ -1,3 +1,9 @@
 {
-    "git.ignoreLimitWarning": true
+    "python.analysis.extraPaths": [
+        "./"
+    ],
+    "git.ignoreLimitWarning": true,
+    "cursorpyright.analysis.extraPaths": [
+        "./"
+    ]
 }

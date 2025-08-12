@@ -39,6 +39,7 @@ def sample_course_data():
 def sample_course_db_object():
     """Sample course database object."""
     from datetime import datetime
+
     return Course(
         id=1,
         title="Test Course",

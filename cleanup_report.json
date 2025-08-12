@@ -1,0 +1,359 @@
+{
+  "free_files_found": 35,
+  "files_moved": 35,
+  "issues": [],
+  "free_files": [
+    {
+      "file": ".env",
+      "size": 758,
+      "suggested_location": "docs/",
+      "current_path": ".env"
+    },
+    {
+      "file": ".env.local",
+      "size": 758,
+      "suggested_location": "docs/",
+      "current_path": ".env.local"
+    },
+    {
+      "file": ".flake8",
+      "size": 379,
+      "suggested_location": "docs/",
+      "current_path": ".flake8"
+    },
+    {
+      "file": ".gitlab-ci.yml",
+      "size": 1612,
+      "suggested_location": "docs/",
+      "current_path": ".gitlab-ci.yml"
+    },
+    {
+      "file": ".pre-commit-config.yaml",
+      "size": 802,
+      "suggested_location": "docs/",
+      "current_path": ".pre-commit-config.yaml"
+    },
+    {
+      "file": "alembic.ini",
+      "size": 3690,
+      "suggested_location": "docs/",
+      "current_path": "alembic.ini"
+    },
+    {
+      "file": "ARCHITECTURE_REFACTOR_PLAN.md",
+      "size": 5313,
+      "suggested_location": "docs/",
+      "current_path": "ARCHITECTURE_REFACTOR_PLAN.md"
+    },
+    {
+      "file": "CI_CD_README.md",
+      "size": 4046,
+      "suggested_location": "docs/",
+      "current_path": "CI_CD_README.md"
+    },
+    {
+      "file": "cleanup_free_files.py",
+      "size": 10379,
+      "suggested_location": "docs/",
+      "current_path": "cleanup_free_files.py"
+    },
+    {
+      "file": "coverage.xml",
+      "size": 39651,
+      "suggested_location": "docs/",
+      "current_path": "coverage.xml"
+    },
+    {
+      "file": "IMPLEMENTATION_SUMMARY.md",
+      "size": 5614,
+      "suggested_location": "docs/",
+      "current_path": "IMPLEMENTATION_SUMMARY.md"
+    },
+    {
+      "file": "junit.xml",
+      "size": 1171,
+      "suggested_location": "docs/",
+      "current_path": "junit.xml"
+    },
+    {
+      "file": "mkdocs.yml",
+      "size": 363,
+      "suggested_location": "docs/",
+      "current_path": "mkdocs.yml"
+    },
+    {
+      "file": "path=requirements.txt, lines=ALL(1-25)",
+      "size": 346,
+      "suggested_location": "docs/",
+      "current_path": "path=requirements.txt, lines=ALL(1-25)"
+    },
+    {
+      "file": "PERSONALIZATION_FEATURES.md",
+      "size": 6350,
+      "suggested_location": "docs/",
+      "current_path": "PERSONALIZATION_FEATURES.md"
+    },
+    {
+      "file": "PLATFORM_FINAL_SUMMARY.md",
+      "size": 6000,
+      "suggested_location": "docs/",
+      "current_path": "PLATFORM_FINAL_SUMMARY.md"
+    },
+    {
+      "file": "QUICK_START.md",
+      "size": 6667,
+      "suggested_location": "docs/",
+      "current_path": "QUICK_START.md"
+    },
+    {
+      "file": "quick_test.py",
+      "size": 2038,
+      "suggested_location": "docs/",
+      "current_path": "quick_test.py"
+    },
+    {
+      "file": "render.json",
+      "size": 1,
+      "suggested_location": "docs/",
+      "current_path": "render.json"
+    },
+    {
+      "file": "render.yaml",
+      "size": 1550,
+      "suggested_location": "docs/",
+      "current_path": "render.yaml"
+    },
+    {
+      "file": "run_auth_platform.sh",
+      "size": 3422,
+      "suggested_location": "scripts/",
+      "current_path": "run_auth_platform.sh"
+    },
+    {
+      "file": "setup.ps1",
+      "size": 2073,
+      "suggested_location": "docs/",
+      "current_path": "setup.ps1"
+    },
+    {
+      "file": "start_platform.sh",
+      "size": 5242,
+      "suggested_location": "scripts/",
+      "current_path": "start_platform.sh"
+    },
+    {
+      "file": "start_with_migrate.sh",
+      "size": 1351,
+      "suggested_location": "scripts/",
+      "current_path": "start_with_migrate.sh"
+    },
+    {
+      "file": "test.txt",
+      "size": 56,
+      "suggested_location": "docs/",
+      "current_path": "test.txt"
+    },
+    {
+      "file": "test_all_services.py",
+      "size": 9103,
+      "suggested_location": "tests/",
+      "current_path": "test_all_services.py"
+    },
+    {
+      "file": "test_apis.py",
+      "size": 4939,
+      "suggested_location": "tests/",
+      "current_path": "test_apis.py"
+    },
+    {
+      "file": "test_apis_simple.py",
+      "size": 5379,
+      "suggested_location": "tests/",
+      "current_path": "test_apis_simple.py"
+    },
+    {
+      "file": "test_api_gateway.py",
+      "size": 4526,
+      "suggested_location": "tests/",
+      "current_path": "test_api_gateway.py"
+    },
+    {
+      "file": "test_platform.py",
+      "size": 6221,
+      "suggested_location": "tests/",
+      "current_path": "test_platform.py"
+    },
+    {
+      "file": "USER_INTERACTION_GUIDE.md",
+      "size": 8575,
+      "suggested_location": "docs/",
+      "current_path": "USER_INTERACTION_GUIDE.md"
+    },
+    {
+      "file": "validate_imports.py",
+      "size": 3647,
+      "suggested_location": "scripts/",
+      "current_path": "validate_imports.py"
+    },
+    {
+      "file": "validate_platform.py",
+      "size": 9875,
+      "suggested_location": "scripts/",
+      "current_path": "validate_platform.py"
+    },
+    {
+      "file": "validation_report.json",
+      "size": 1747,
+      "suggested_location": "docs/",
+      "current_path": "validation_report.json"
+    },
+    {
+      "file": "verify_services_manual.py",
+      "size": 6775,
+      "suggested_location": "docs/",
+      "current_path": "verify_services_manual.py"
+    }
+  ],
+  "moved_files": [
+    {
+      "original": ".env",
+      "new": "docs\\.env"
+    },
+    {
+      "original": ".env.local",
+      "new": "docs\\.env.local"
+    },
+    {
+      "original": ".flake8",
+      "new": "docs\\.flake8"
+    },
+    {
+      "original": ".gitlab-ci.yml",
+      "new": "docs\\.gitlab-ci.yml"
+    },
+    {
+      "original": ".pre-commit-config.yaml",
+      "new": "docs\\.pre-commit-config.yaml"
+    },
+    {
+      "original": "alembic.ini",
+      "new": "docs\\alembic.ini"
+    },
+    {
+      "original": "ARCHITECTURE_REFACTOR_PLAN.md",
+      "new": "docs\\ARCHITECTURE_REFACTOR_PLAN.md"
+    },
+    {
+      "original": "CI_CD_README.md",
+      "new": "docs\\CI_CD_README.md"
+    },
+    {
+      "original": "cleanup_free_files.py",
+      "new": "docs\\cleanup_free_files.py"
+    },
+    {
+      "original": "coverage.xml",
+      "new": "docs\\coverage.xml"
+    },
+    {
+      "original": "IMPLEMENTATION_SUMMARY.md",
+      "new": "docs\\IMPLEMENTATION_SUMMARY.md"
+    },
+    {
+      "original": "junit.xml",
+      "new": "docs\\junit.xml"
+    },
+    {
+      "original": "mkdocs.yml",
+      "new": "docs\\mkdocs.yml"
+    },
+    {
+      "original": "path=requirements.txt, lines=ALL(1-25)",
+      "new": "docs\\path=requirements.txt, lines=ALL(1-25)"
+    },
+    {
+      "original": "PERSONALIZATION_FEATURES.md",
+      "new": "docs\\PERSONALIZATION_FEATURES.md"
+    },
+    {
+      "original": "PLATFORM_FINAL_SUMMARY.md",
+      "new": "docs\\PLATFORM_FINAL_SUMMARY.md"
+    },
+    {
+      "original": "QUICK_START.md",
+      "new": "docs\\QUICK_START.md"
+    },
+    {
+      "original": "quick_test.py",
+      "new": "docs\\quick_test.py"
+    },
+    {
+      "original": "render.json",
+      "new": "docs\\render.json"
+    },
+    {
+      "original": "render.yaml",
+      "new": "docs\\render.yaml"
+    },
+    {
+      "original": "run_auth_platform.sh",
+      "new": "scripts\\run_auth_platform.sh"
+    },
+    {
+      "original": "setup.ps1",
+      "new": "docs\\setup.ps1"
+    },
+    {
+      "original": "start_platform.sh",
+      "new": "scripts\\start_platform.sh"
+    },
+    {
+      "original": "start_with_migrate.sh",
+      "new": "scripts\\start_with_migrate.sh"
+    },
+    {
+      "original": "test.txt",
+      "new": "docs\\test.txt"
+    },
+    {
+      "original": "test_all_services.py",
+      "new": "tests\\test_all_services.py"
+    },
+    {
+      "original": "test_apis.py",
+      "new": "tests\\test_apis.py"
+    },
+    {
+      "original": "test_apis_simple.py",
+      "new": "tests\\test_apis_simple.py"
+    },
+    {
+      "original": "test_api_gateway.py",
+      "new": "tests\\test_api_gateway.py"
+    },
+    {
+      "original": "test_platform.py",
+      "new": "tests\\test_platform.py"
+    },
+    {
+      "original": "USER_INTERACTION_GUIDE.md",
+      "new": "docs\\USER_INTERACTION_GUIDE.md"
+    },
+    {
+      "original": "validate_imports.py",
+      "new": "scripts\\validate_imports.py"
+    },
+    {
+      "original": "validate_platform.py",
+      "new": "scripts\\validate_platform.py"
+    },
+    {
+      "original": "validation_report.json",
+      "new": "docs\\validation_report.json"
+    },
+    {
+      "original": "verify_services_manual.py",
+      "new": "docs\\verify_services_manual.py"
+    }
+  ]
+}

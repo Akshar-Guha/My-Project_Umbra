@@ -1,90 +1,80 @@
 from fastapi import HTTPException, status
-from fastapi.responses import JSONResponse
-import logging
-import traceback
-
-# Configure basic logging for the exceptions module
-logging.basicConfig(
-    level=logging.ERROR, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-)
-logger = logging.getLogger(__name__)
 
 
-class CustomException(Exception):
-    """Base custom exception for the application."""
+class UmbraException(Exception):
+    """Base exception class for all custom exceptions in the Umbra Platform."""
 
-    def __init__(self, message: str, status_code: int = 500):
+    def __init__(self, message: str):
         self.message = message
-        self.status_code = status_code
         super().__init__(self.message)
 
 
-class DatabaseConnectionError(CustomException):
-    """Raised when there's a database connection issue."""
-
-    def __init__(self, detail: str = "Database connection failed"):
-        super().__init__(detail, status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
+# --- HTTP Exceptions ---
 
 
-class AuthenticationError(CustomException):
-    """Raised for authentication-related errors."""
-
-    def __init__(self, detail: str = "Authentication failed"):
-        super().__init__(detail, status_code=status.HTTP_401_UNAUTHORIZED)
-
-
-class ResourceNotFoundError(CustomException):
+class NotFoundException(HTTPException):
     """Raised when a requested resource is not found."""
 
-    def __init__(self, resource: str):
-        super().__init__(f"{resource} not found", status_code=status.HTTP_404_NOT_FOUND)
+    def __init__(self, detail: str = "Resource not found"):
+        super().__init__(status_code=status.HTTP_404_NOT_FOUND, detail=detail)
 
 
-def global_exception_handler(exc: Exception):
-    """
-    Global exception handler for logging and standardized error responses.
+class UnauthorizedException(HTTPException):
+    """Raised for authentication failures."""
 
-    Args:
-        exc (Exception): The caught exception
-
-    Returns:
-        dict: Standardized error response
-    """
-    # Log the full traceback for debugging purposes
-    logger.error(f"Unhandled exception: {exc}")
-    logger.error(traceback.format_exc())
-
-    # Handle different types of exceptions with specific status codes and messages
-    if isinstance(exc, CustomException):
-        return {"error": True, "status_code": exc.status_code, "message": exc.message}
-    elif isinstance(exc, HTTPException):
-        # FastAPI's HTTPException should be handled separately
-        return {"error": True, "status_code": exc.status_code, "message": exc.detail}
-
-    # Default error handling for unexpected exceptions
-    return {
-        "error": True,
-        "status_code": status.HTTP_500_INTERNAL_SERVER_ERROR,
-        "message": "An unexpected error occurred",
-        "details": str(exc),
-    }
-
-
-# Function to register exception handlers with FastAPI app
-def setup_exception_handlers(app):
-    """
-    Setup global exception handlers for FastAPI application.
-
-    Args:
-        app (FastAPI): The FastAPI application instance
-    """
-
-    @app.exception_handler(Exception)
-    async def catch_all_exception_handler(request, exc):
-        """
-        Catches all unhandled exceptions and returns a standardized JSON response.
-        """
-        error_response = global_exception_handler(exc)
-        return JSONResponse(
-            status_code=error_response["status_code"], content=error_response
+    def __init__(self, detail: str = "Could not validate credentials"):
+        super().__init__(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=detail,
+            headers={"WWW-Authenticate": "Bearer"},
         )
+
+
+class ForbiddenException(HTTPException):
+    """Raised when a user does not have permission to perform an action."""
+
+    def __init__(
+        self, detail: str = "You do not have permission to perform this action"
+    ):
+        super().__init__(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
+
+
+class BadRequestException(HTTPException):
+    """Raised for malformed requests or validation errors."""
+
+    def __init__(self, detail: str = "Bad Request"):
+        super().__init__(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
+
+
+class ConflictException(HTTPException):
+    """Raised when an attempt to create a resource fails because it already exists."""
+
+    def __init__(self, detail: str = "Resource conflict or already exists"):
+        super().__init__(status_code=status.HTTP_409_CONFLICT, detail=detail)
+
+
+# --- Service and Internal Exceptions ---
+
+
+class DatabaseException(UmbraException):
+    """Raised for database-related errors."""
+
+    def __init__(self, message: str = "A database error occurred"):
+        super().__init__(message)
+
+
+class ServiceConnectionException(UmbraException):
+    """Raised when a connection to an external service fails."""
+
+    def __init__(
+        self, service_name: str, message: str = "Could not connect to service"
+    ):
+        full_message = f"{message}: {service_name}"
+        super().__init__(full_message)
+
+
+class ConfigurationException(UmbraException):
+    """Raised when there is a misconfiguration in the application."""
+
+    def __init__(self, message: str = "A configuration error occurred"):
+        super().__init__(message)

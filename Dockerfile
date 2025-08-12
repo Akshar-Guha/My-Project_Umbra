@@ -22,6 +22,10 @@ RUN apt-get update && apt-get install -y \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Add a migration script
+COPY scripts/run_migrations.sh /app/scripts/run_migrations.sh
+RUN chmod +x /app/scripts/run_migrations.sh
+
 # Copy the rest of the application code
 COPY . .
 
@@ -33,13 +37,12 @@ RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
 USER appuser
 
 # Expose the port that the application will listen on.
-# Render automatically injects the $PORT environment variable.
-EXPOSE $PORT
+# Cloud Run will inject the $PORT environment variable.
+EXPOSE 8080
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:${PORT:-8000}/health || exit 1
+    CMD curl -f http://localhost:${PORT:-8080}/health || exit 1
 
-# Command to run the FastAPI application using Uvicorn (used for local testing and potentially for Render direct deploy)
-# For Render, the 'startCommand' in render.yaml will override this CMD.
-CMD ["uvicorn", "src.api.v1.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Modify the CMD to run migrations first
+CMD ["/bin/bash", "-c", "/app/scripts/run_migrations.sh && uvicorn src.api.v1.main:app --host 0.0.0.0 --port ${PORT}"]

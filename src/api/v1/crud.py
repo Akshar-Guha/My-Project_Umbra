@@ -5,14 +5,14 @@ from src.api.v1.schemas import CourseCreate, UserCreate
 from src.api.v1.exceptions import DatabaseError, ConflictError, NotFoundError
 from typing import List, Optional, Dict, Any
 from src.utils.auth_utils import get_password_hash
+import logging
 from src.utils.logging_utils import (
-    setup_logging,
     log_database_operation,
     log_security_event,
 )
 import time
 
-logger = setup_logging(__name__)
+logger = logging.getLogger(__name__)
 
 
 def create_course(db: Session, course: CourseCreate) -> Course:
@@ -125,7 +125,7 @@ def update_user_profile(db: Session, user_id: int, user_update):
         db_user = db.query(User).filter(User.id == user_id).first()
         if not db_user:
             raise NotFoundError(detail=f"User with id {user_id} not found")
-        
+
         # Update fields if provided
         if user_update.learning_goals is not None:
             db_user.learning_goals = user_update.learning_goals
@@ -137,7 +137,7 @@ def update_user_profile(db: Session, user_id: int, user_update):
             db_user.time_availability = user_update.time_availability
         if user_update.career_field is not None:
             db_user.career_field = user_update.career_field
-        
+
         db.commit()
         db.refresh(db_user)
         return db_user

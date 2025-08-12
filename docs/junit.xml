@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="1" failures="0" skipped="0" tests="1" time="1.017" timestamp="2025-07-24T21:09:45.141726+05:30" hostname="LAPTOP-BCGGH132"><testcase classname="" name="tests.test_mlflow_mcp_integration" time="0.000"><error message="collection failure">tests\test_mlflow_mcp_integration.py:11: in &lt;module&gt;
+    from src.mcp.educational_content_server import EducationalContentServer
+src\mcp\educational_content_server.py:11: in &lt;module&gt;
+    from src.mcp.base_server import BaseMCPServer, MCPResource, MCPTool, MCPResourceType
+src\mcp\base_server.py:17: in &lt;module&gt;
+    logger = setup_logging(__name__)
+             ^^^^^^^^^^^^^^^^^^^^^^^
+src\core\logging_config.py:142: in setup_logging
+    root_logger.setLevel(log_level)
+C:\Python313\Lib\logging\__init__.py:1494: in setLevel
+    self.level = _checkLevel(level)
+                 ^^^^^^^^^^^^^^^^^^
+C:\Python313\Lib\logging\__init__.py:210: in _checkLevel
+    raise ValueError("Unknown level: %r" % level)
+E   ValueError: Unknown level: 'src.mcp.base_server'</error></testcase></testsuite></testsuites>

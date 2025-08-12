@@ -1,12 +1,16 @@
 import asyncio
 from logging.config import fileConfig
 import os
+import sys
 
-from sqlalchemy import pool
+from sqlalchemy import pool, create_engine
 from sqlalchemy.engine import Connection
-from sqlalchemy.ext.asyncio import async_engine_from_config
+from sqlalchemy.ext.asyncio import async_engine_from_config, AsyncEngine
 
 from alembic import context
+
+# Add the project root to Python path
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Import your Base from your models file
 from src.data_engineering.database_models import Base
@@ -20,13 +24,18 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Get the full DATABASE_URL directly from environment or .ini file
-# Prioritize environment variable for CI/CD and deployment
-DATABASE_URL = os.getenv("DATABASE_URL", config.get_main_option("sqlalchemy.url"))
+# Prioritize environment variable for database URL
+DATABASE_URL = os.getenv("DATABASE_URL")
 
 # Fallback to a default development database URL if none is configured
-if DATABASE_URL is None:
-    DATABASE_URL = "postgresql://umbra_user:umbra_dev_password123@localhost:5432/umbra_db"
+if not DATABASE_URL:
+    DATABASE_URL = "postgresql://umbra_user:umbra_dev_password@localhost:5432/umbra_db"
+
+# Ensure the URL uses the standard PostgreSQL dialect for migrations
+if DATABASE_URL.startswith("postgresql+asyncpg://"):
+    DATABASE_URL = DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://")
+
+config.set_main_option("sqlalchemy.url", DATABASE_URL)
 
 # add your model's MetaData object here
 # for 'autogenerate' support
@@ -71,29 +80,13 @@ def do_run_migrations(connection: Connection) -> None:
         context.run_migrations()
 
 
-async def run_async_migrations() -> None:
-    """In this scenario we need to create an Engine
-    and associate a connection with the context.
-
-    """
-
-    connectable = async_engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
-        url=DATABASE_URL.replace("postgresql://", "postgresql+asyncpg://"),  # Ensure asyncpg dialect is used
-    )
-
-    async with connectable.connect() as connection:
-        await connection.run_sync(do_run_migrations)
-
-    await connectable.dispose()
-
-
 def run_migrations_online() -> None:
     """Run migrations in 'online' mode."""
+    # Use synchronous engine for migrations
+    engine = create_engine(DATABASE_URL)
 
-    asyncio.run(run_async_migrations())
+    with engine.connect() as connection:
+        do_run_migrations(connection)
 
 
 if context.is_offline_mode():

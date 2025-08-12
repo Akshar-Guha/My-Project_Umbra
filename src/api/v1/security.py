@@ -6,14 +6,14 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
+import logging
 
-from . import crud, schemas
-from ...utils import auth_utils
+from src.api.v1 import crud, schemas
+from src.utils import auth_utils
 from src.data_engineering.db_utils import get_db
-from src.utils.logging_utils import setup_logging
 
 # Setup logging
-logger = setup_logging(__name__)
+logger = logging.getLogger(__name__)
 
 # --- Configuration for JWT ---
 SECRET_KEY = os.getenv(

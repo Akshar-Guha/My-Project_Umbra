@@ -1,0 +1,48 @@
+.git
+.gitignore
+.gitlab/
+.idea/
+.vscode/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.log
+*.db
+.DS_Store
+Thumbs.db
+
+# Test and coverage artifacts
+.pytest_cache/
+.mypy_cache/
+htmlcov/
+coverage.xml
+junit.xml
+reports/
+
+# Notebooks and docs
+notebooks/
+docs/
+
+# Data and large artifacts
+mlruns/
+logs/
+data/
+
+# Frontend (if present)
+frontend/
+
+# Backups / unused code
+unused_code_backup/
+
+# Docker
+*.tar
+
+# Node/npm (if any)
+node_modules/
+
+# OS junk
+*.swp
+*.swo

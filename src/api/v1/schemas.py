@@ -1,6 +1,6 @@
 # Copyright (c) 2024 Umbra. All rights reserved.
 from pydantic import BaseModel, HttpUrl, ConfigDict, Field
-from typing import Optional
+from typing import Optional, List
 from datetime import datetime
 
 
@@ -12,7 +12,9 @@ class UserCreate(UserBase):
     password: str
     learning_goals: Optional[str] = None  # JSON string with goals
     current_skill_level: Optional[str] = None  # 'beginner', 'intermediate', 'advanced'
-    preferred_learning_style: Optional[str] = None  # 'visual', 'auditory', 'kinesthetic', 'mixed'
+    preferred_learning_style: Optional[str] = (
+        None  # 'visual', 'auditory', 'kinesthetic', 'mixed'
+    )
     time_availability: Optional[str] = None  # 'low', 'medium', 'high'
     career_field: Optional[str] = None  # Target career field
 
@@ -100,7 +102,7 @@ class LearningPath(LearningPathBase):
     created_by_user_id: Optional[int] = None
     creation_date: datetime
     is_active: bool = True
-    
+
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -125,7 +127,7 @@ class UserLearningPath(UserLearningPathBase):
     is_completed: bool = False
     current_course_id: Optional[int] = None
     progress_percentage: float = 0.0
-    
+
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -134,7 +136,9 @@ class SkillAssessmentBase(BaseModel):
     skill_name: str
     skill_level: str  # 'beginner', 'intermediate', 'advanced'
     score: Optional[float] = None
-    assessment_type: Optional[str] = None  # 'self-reported', 'quiz', 'project', 'peer-review'
+    assessment_type: Optional[str] = (
+        None  # 'self-reported', 'quiz', 'project', 'peer-review'
+    )
     evidence_url: Optional[str] = None
 
 
@@ -146,7 +150,7 @@ class SkillAssessment(SkillAssessmentBase):
     id: int
     user_id: int
     assessment_date: datetime
-    
+
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -170,3 +174,41 @@ class PersonalizedRecommendation(BaseModel):
     match_score: float  # 0.0 to 1.0
     reason: str  # Why this was recommended
     estimated_duration: Optional[int] = None  # in hours
+
+
+class SystemContext(BaseModel):
+    role: str = "system"
+    content: str = Field(..., min_length=1)
+
+
+class MemoryContext(BaseModel):
+    role: str = "user"  # Or 'assistant'
+    content: str = Field(..., min_length=1)
+    timestamp: Optional[datetime] = None
+
+
+class InstructionContext(BaseModel):
+    role: str = "user"
+    content: str = Field(..., min_length=1)
+
+
+class TaskContext(BaseModel):
+    role: str = "user"
+    content: str = Field(
+        ..., min_length=1
+    )  # This could be JSON stringified user profile, current course, etc.
+
+
+class LLMQuery(BaseModel):
+    user_question: str
+    system_context: Optional[SystemContext] = None
+    memory_context: List[MemoryContext] = []  # For conversational history
+    instruction_context: Optional[InstructionContext] = None
+    task_context: Optional[TaskContext] = None
+
+
+# For responses from the LLM
+class LLMResponse(BaseModel):
+    generated_content: str
+    token_usage: Optional[dict] = None  # To include information about tokens used
+    model_id: Optional[str] = None

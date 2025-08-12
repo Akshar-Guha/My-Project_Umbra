@@ -2,17 +2,20 @@
 import pandas as pd
 from sklearn.metrics.pairwise import cosine_similarity
 from sklearn.feature_extraction.text import TfidfVectorizer
-import mlflow
-import mlflow.sklearn
+try:
+    import mlflow
+    import mlflow.sklearn
+except Exception:  # Guard optional mlflow dependency during imports
+    mlflow = None
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from sqlalchemy import func
 
-from src.utils.logging_utils import setup_logging
+import logging
 from src.api.v1.crud import get_courses, get_course_by_url
 from src.data_engineering.database_models import Course
 
-logger = setup_logging(__name__)
+logger = logging.getLogger(__name__)
 
 # Configure MLflow tracking URI (can be set via environment variable MLFLOW_TRACKING_URI)
 # For local development, this defaults to ./mlruns
@@ -31,7 +34,8 @@ class RecommendationModel:
         self.course_vectors = None
         self.course_data = pd.DataFrame()  # Store course data fetched from DB
         self.mlflow_tracking_uri = "./mlruns"  # Local MLflow tracking URI
-        mlflow.set_tracking_uri(self.mlflow_tracking_uri)
+        if mlflow:
+            mlflow.set_tracking_uri(self.mlflow_tracking_uri)
 
     def _get_course_data_from_db(self, db_session: Session) -> pd.DataFrame:
         """
@@ -105,29 +109,32 @@ class RecommendationModel:
             f"Recommendation model trained with {len(self.indexed_course_info)} courses."
         )
 
-        # Log
-        with mlflow.start_run():
-            mlflow.sklearn.log_model(
-                sk_model=self.tfidf_vectorizer,
-                artifact_path=self.model_name,  # Use model_name as artifact_path
-                registered_model_name=self.model_name,
-                input_example=(
-                    self.course_data["description"].iloc[0]
-                    if not self.course_data.empty
-                    else None
-                ),
-            )
-            mlflow.log_param("num_courses", len(self.course_data))
-            mlflow.log_param("vectorizer_type", "tfidf_max_features")  # Log this change
-            logger.info(
-                f"TF-IDF model logged to MLflow under model name: {self.model_name}"
-            )
+        # Log (optional)
+        if mlflow:
+            with mlflow.start_run():
+                mlflow.sklearn.log_model(
+                    sk_model=self.tfidf_vectorizer,
+                    artifact_path=self.model_name,  # Use model_name as artifact_path
+                    registered_model_name=self.model_name,
+                    input_example=(
+                        self.course_data["description"].iloc[0]
+                        if not self.course_data.empty
+                        else None
+                    ),
+                )
+                mlflow.log_param("num_courses", len(self.course_data))
+                mlflow.log_param("vectorizer_type", "tfidf_max_features")  # Log this change
+                logger.info(
+                    f"TF-IDF model logged to MLflow under model name: {self.model_name}"
+                )
 
     def load_model(self, db_session: Session):
         try:
             # Define the model URI based on MLFLOW_TRACKING_URI and model name
             # Assuming MLflow is serving artifacts from /mlruns as configured
             # and model is registered as 'CourseRecommendationModel'
+            if not mlflow:
+                raise RuntimeError("MLflow not available")
             model_uri = f"models:/CourseRecommendationModel/latest"
             self.tfidf_vectorizer = mlflow.sklearn.load_model(model_uri)
             self.model = mlflow.pyfunc.load_model(model_uri)

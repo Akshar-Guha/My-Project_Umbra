@@ -1,94 +1,270 @@
-services:
-  db:
-    image: postgres:13-alpine
-    container_name: umbra_postgres_db
-    environment:
-      POSTGRES_DB: umbra_db
-      POSTGRES_USER: umbra_user
-      POSTGRES_PASSWORD: secure_postgres_password
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U umbra_user -d umbra_db"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-      start_period: 30s # Give the database more time to initialize
+version: '3.8'
 
-  backend:
-    build: .
-    container_name: umbra_fastapi_app
-    depends_on:
-      db:
-        condition: service_healthy
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: services/gateway/Dockerfile
     volumes:
-      - .:/app
+      - ./services/gateway:/app/services/gateway
+      - ./src:/app/src
+      - ./shared:/app/shared
+
     ports:
       - "8000:8000"
-    command: uvicorn src.api.v1.main:app --host 0.0.0.0 --port 8000 --reload # --reload for local development
     environment:
-      DATABASE_URL: postgresql://umbra_user:secure_postgres_password@db:5432/umbra_db
-      MLFLOW_TRACKING_URI: http://mlflow:5000
-
-  alembic_migrate:
-    build: .
-    container_name: umbra_alembic_migrate
-    depends_on:
-      db:
-        condition: service_healthy
-    volumes:
-      - .:/app
-    command: alembic upgrade head
-    environment:
-      DATABASE_URL: postgresql://umbra_user:secure_postgres_password@db:5432/umbra_db
-
-  frontend:
-    build: 
-      context: .
-      dockerfile: frontend/Dockerfile # Assuming there's a Dockerfile inside the frontend folder
-    container_name: umbra_streamlit_app
-    ports:
-      - "8501:8501" # Default Streamlit port
-    depends_on:
-      - backend # Assuming frontend needs backend to be running
-    environment:
-      BACKEND_URL: http://backend:8000 # Points to the backend service within Docker network
-      APP_HOST: localhost
-
-  mlflow:
-    image: ghcr.io/philipmay/mlflow-image:2.10.0-r3 # Use a specific MLflow version
-    container_name: umbra_mlflow_server
-    ports:
-      - "5000:5000"
-    volumes:
-      - mlflow_data:/mlruns # Mount host volume for MLflow data persistence
-    environment:
-      MLFLOW_BACKEND_STORE_URI: postgresql://umbra_user:secure_postgres_password@db:5432/umbra_db # Use the same postgres DB
-      MLFLOW_DEFAULT_ARTIFACT_ROOT: /mlruns
-    command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri postgresql://umbra_user:secure_postgres_password@db:5432/umbra_db --artifacts-destination /mlruns
-    depends_on:
-      db:
-        condition: service_healthy
-
-  rabbitmq:
-    image: rabbitmq:3-management-alpine # Use official RabbitMQ image with management UI
-    container_name: umbra_rabbitmq
-    ports:
-      - "5672:5672" # Standard AMQP port
-      - "15672:15672" # Management UI port
-    environment:
-      RABBITMQ_DEFAULT_USER: guest
-      RABBITMQ_DEFAULT_PASS: guest
+      ENVIRONMENT: development
+      PYTHONPATH: /app:/app/src
+      RABBITMQ_URL: amqp://umbra_user:umbra_password@rabbitmq:5672/
+      SERVICES_CONFIG: |
+        {
+          "user": {"urls": ["http://user-service:8000"], "weight": 1.0},
+          "course": {"urls": ["http://course-service:8000"], "weight": 1.0},
+          "business": {"urls": ["http://business-service:8000"], "weight": 1.0},
+          "recommendation": {"urls": ["http://recommendation-service:8000"], "weight": 1.0},
+          "notification": {"urls": ["http://notification-service:8000"], "weight": 1.0}
+        }
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "check_port_connectivity"]
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys,json; url='http://localhost:8000/ready';\ntry: resp=urllib.request.urlopen(url, timeout=5); data=json.loads(resp.read().decode()); sys.exit(0 if data.get('status')=='ready' else 1)\nexcept Exception: sys.exit(1)\""]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 10s
+    depends_on:
+      - rabbitmq
+
+  user-service:
+    image: umbra-user-service
+    build:
+      context: .
+      dockerfile: services/user_service/Dockerfile
+    ports:
+      - "8001:8000"
+    environment:
+      - ENVIRONMENT=development
+      - PYTHONPATH=/app:/app/src
+      - USER_DATABASE_URL=postgresql://user_service:user_service_password@user-db:5432/user_db
+      - RABBITMQ_URL=amqp://umbra_user:umbra_password@rabbitmq:5672/
+      - REDIS_URL=redis://redis:6379
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys,json; url='http://localhost:8000/ready';\ntry: resp=urllib.request.urlopen(url, timeout=5); data=json.loads(resp.read().decode()); sys.exit(0 if data.get('status')=='ready' else 1)\nexcept Exception: sys.exit(1)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    depends_on:
+      - user-db
+      - rabbitmq
+      - redis
+
+
+  course-service:
+    image: umbra-course-service
+    build:
+      context: .
+      dockerfile: services/course_service/Dockerfile
+    ports:
+      - "8002:8000"
+    environment:
+      - ENVIRONMENT=development
+      - PYTHONPATH=/app:/app/src
+      - COURSE_DATABASE_URL=postgresql://course_service:course_service_password@course-db:5432/course_db
+      - RABBITMQ_URL=amqp://umbra_user:umbra_password@rabbitmq:5672/
+      - REDIS_URL=redis://redis:6379
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys,json; url='http://localhost:8000/ready';\ntry: resp=urllib.request.urlopen(url, timeout=5); data=json.loads(resp.read().decode()); sys.exit(0 if data.get('status')=='ready' else 1)\nexcept Exception: sys.exit(1)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    depends_on:
+      - course-db
+      - rabbitmq
+      - redis
+
+
+  business-service:
+    image: umbra-business-service
+    build:
+      context: .
+      dockerfile: services/business_service/Dockerfile
+    ports:
+      - "8004:8000"
+    environment:
+      - ENVIRONMENT=development
+      - PYTHONPATH=/app:/app/src
+      - BUSINESS_DATABASE_URL=postgresql://business_service:business_service_password@business-db:5432/business_db
+      - RABBITMQ_URL=amqp://umbra_user:umbra_password@rabbitmq:5672/
+      - REDIS_URL=redis://redis:6379
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys,json; url='http://localhost:8000/ready';\ntry: resp=urllib.request.urlopen(url, timeout=5); data=json.loads(resp.read().decode()); sys.exit(0 if data.get('status')=='ready' else 1)\nexcept Exception: sys.exit(1)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    depends_on:
+      - business-db
+      - rabbitmq
+      - redis
+
+
+  recommendation-service:
+    image: umbra-recommendation-service
+    build:
+      context: .
+      dockerfile: services/recommendation_service/Dockerfile
+    ports:
+      - "8003:8000"
+    environment:
+      - ENVIRONMENT=development
+      - PYTHONPATH=/app:/app/src
+      - RECOMMENDATION_DATABASE_URL=postgresql://recommendation_service:recommendation_service_password@recommendation-db:5432/recommendation_db
+      - RABBITMQ_URL=amqp://umbra_user:umbra_password@rabbitmq:5672/
+      - REDIS_URL=redis://redis:6379
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys,json; url='http://localhost:8000/ready';\ntry: resp=urllib.request.urlopen(url, timeout=5); data=json.loads(resp.read().decode()); sys.exit(0 if data.get('status')=='ready' else 1)\nexcept Exception: sys.exit(1)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    depends_on:
+      - recommendation-db
+      - rabbitmq
+      - redis
+
+
+  notification-service:
+    image: umbra-notification-service
+    build:
+      context: .
+      dockerfile: services/notification_service/Dockerfile
+    ports:
+      - "8005:8000"
+    environment:
+      - ENVIRONMENT=development
+      - PYTHONPATH=/app:/app/src
+      - NOTIFICATION_DATABASE_URL=postgresql://notification_service:notification_service_password@notification-db:5432/notification_db
+      - RABBITMQ_URL=amqp://umbra_user:umbra_password@rabbitmq:5672/
+      - REDIS_URL=redis://redis:6379
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys,json; url='http://localhost:8000/ready';\ntry: resp=urllib.request.urlopen(url, timeout=5); data=json.loads(resp.read().decode()); sys.exit(0 if data.get('status')=='ready' else 1)\nexcept Exception: sys.exit(1)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    depends_on:
+      - notification-db
+      - rabbitmq
+      - redis
+
+
+  # Databases
+  user-db:
+    image: postgres:13
+    environment:
+      - POSTGRES_DB=user_db
+      - POSTGRES_USER=user_service
+      - POSTGRES_PASSWORD=user_service_password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user_service -d user_db -h localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    volumes:
+      - user-db-data:/var/lib/postgresql/data
+
+  course-db:
+    image: postgres:13
+    environment:
+      - POSTGRES_DB=course_db
+      - POSTGRES_USER=course_service
+      - POSTGRES_PASSWORD=course_service_password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U course_service -d course_db -h localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    volumes:
+      - course-db-data:/var/lib/postgresql/data
+
+  business-db:
+    image: postgres:13
+    environment:
+      - POSTGRES_DB=business_db
+      - POSTGRES_USER=business_service
+      - POSTGRES_PASSWORD=business_service_password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U business_service -d business_db -h localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    volumes:
+      - business-db-data:/var/lib/postgresql/data
+
+  recommendation-db:
+    image: postgres:13
+    environment:
+      - POSTGRES_DB=recommendation_db
+      - POSTGRES_USER=recommendation_service
+      - POSTGRES_PASSWORD=recommendation_service_password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U recommendation_service -d recommendation_db -h localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    volumes:
+      - recommendation-db-data:/var/lib/postgresql/data
+
+  # Message broker
+  rabbitmq:
+    image: rabbitmq:3-management
+    environment:
+      - RABBITMQ_DEFAULT_USER=umbra_user
+      - RABBITMQ_DEFAULT_PASS=umbra_password
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 30s
+      timeout: 30s
+      retries: 3
+
+  # Caching
+  redis:
+    image: redis:6.2-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  # Notification database
+  notification-db:
+    image: postgres:13
+    environment:
+      - POSTGRES_DB=notification_db
+      - POSTGRES_USER=notification_service
+      - POSTGRES_PASSWORD=notification_service_password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notification_service -d notification_db -h localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    volumes:
+      - notification-db-data:/var/lib/postgresql/data
 
 volumes:
-  postgres_data:
-    driver: local 
-  mlflow_data:
-    driver: local 
+  user-db-data:
+  course-db-data:
+  business-db-data:
+  recommendation-db-data:
+  notification-db-data:
+  rabbitmq-data:

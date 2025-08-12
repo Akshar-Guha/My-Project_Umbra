@@ -4,17 +4,18 @@ from typing import List, Optional
 import json
 import time
 import uuid
+import logging
 
 from src.data_engineering.db_utils import get_db
 from src.data_collection.data_ingestion import validate_scraped_data
 from src.api.v1.schemas import CourseCreate, Course
 from src.api.v1 import crud  # Import the crud module
-from src.utils.logging_utils import setup_logging, log_api_request
+from src.utils.logging_utils import log_api_request
 from src.core.logging_config import request_id_var
 from src.api.v1 import schemas  # Import schemas for get_current_active_user
 from src.api.v1.security import get_current_active_user  # Corrected import path
 
-logger = setup_logging(__name__)
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 

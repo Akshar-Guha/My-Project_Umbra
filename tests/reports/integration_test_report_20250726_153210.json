@@ -1,0 +1,83 @@
+{
+  "summary": {
+    "total_tests": 16,
+    "passed": 5,
+    "failed": 11,
+    "success_rate": 31.25,
+    "duration_seconds": 32.226666,
+    "start_time": "2025-07-26T15:31:38.477682",
+    "end_time": "2025-07-26T15:32:10.704348"
+  },
+  "detailed_results": {
+    "api_gateway_health": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "service_discovery": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "mcp_educational": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "user-service_health": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "course-service_health": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "recommendation-service_health": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "business-service_health": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "notification-service_health": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "user_db_connectivity": {
+      "status": "pass",
+      "message": "Database connectivity test placeholder"
+    },
+    "course_db_connectivity": {
+      "status": "pass",
+      "message": "Database connectivity test placeholder"
+    },
+    "recommendation_db_connectivity": {
+      "status": "pass",
+      "message": "Database connectivity test placeholder"
+    },
+    "business_db_connectivity": {
+      "status": "pass",
+      "message": "Database connectivity test placeholder"
+    },
+    "notification_db_connectivity": {
+      "status": "pass",
+      "message": "Database connectivity test placeholder"
+    },
+    "authentication_flow": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "webhook_system": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    },
+    "rate_limiting": {
+      "status": "fail",
+      "error": "All connection attempts failed"
+    }
+  },
+  "recommendations": [
+    "Failed tests: api_gateway_health, service_discovery, mcp_educational, user-service_health, course-service_health, recommendation-service_health, business-service_health, notification-service_health, authentication_flow, webhook_system, rate_limiting",
+    "Check service logs for detailed error messages",
+    "Verify all Docker containers are running",
+    "Check network connectivity between services"
+  ]
+}

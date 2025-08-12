@@ -1,0 +1,35 @@
+[
+    {
+        "title": "Introduction to Python Programming",
+        "description": "A beginner-friendly course on the fundamentals of Python.",
+        "url": "http://example.com/python-intro",
+        "instructor": "Dr. Ada Lovelace",
+        "price": 49.99,
+        "currency": "USD",
+        "category": "Programming",
+        "platform": "Coursera",
+        "difficulty_level": "beginner"
+    },
+    {
+        "title": "Advanced Machine Learning",
+        "description": "Explore complex algorithms and techniques in machine learning.",
+        "url": "http://example.com/ml-advanced",
+        "instructor": "Dr. Alan Turing",
+        "price": 99.99,
+        "currency": "USD",
+        "category": "Machine Learning",
+        "platform": "edX",
+        "difficulty_level": "advanced"
+    },
+    {
+        "title": "Data Structures in C++",
+        "description": "Learn about fundamental data structures with C++ examples.",
+        "url": "http://example.com/cpp-ds",
+        "instructor": "Dr. Grace Hopper",
+        "price": 79.99,
+        "currency": "USD",
+        "category": "Programming",
+        "platform": "Udacity",
+        "difficulty_level": "intermediate"
+    }
+]

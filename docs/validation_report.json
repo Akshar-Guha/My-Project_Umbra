@@ -1,0 +1,73 @@
+{
+  "structure": {
+    "services/api_gateway": true,
+    "services/user_service": true,
+    "services/course_service": true,
+    "services/business_service": true,
+    "services/notification_service": true,
+    "services/recommendation_service": true,
+    "config/settings.py": true,
+    "config/database.py": true,
+    "config/security.py": true
+  },
+  "dependencies": {
+    "fastapi": true,
+    "uvicorn": true,
+    "httpx": true,
+    "python-jose": true,
+    "passlib": true,
+    "slowapi": true,
+    "redis": true
+  },
+  "services": {
+    "user_service": {
+      "main.py": true,
+      "models.py": true,
+      "schemas.py": true,
+      "requirements.txt": true
+    },
+    "course_service": {
+      "main.py": true,
+      "models.py": true,
+      "schemas.py": true,
+      "requirements.txt": true
+    },
+    "business_service": {
+      "main.py": true,
+      "models.py": true,
+      "schemas.py": true,
+      "requirements.txt": true
+    },
+    "notification_service": {
+      "main.py": true,
+      "models.py": false,
+      "schemas.py": false,
+      "requirements.txt": true
+    },
+    "recommendation_service": {
+      "main.py": true,
+      "models.py": true,
+      "schemas.py": true,
+      "requirements.txt": true
+    }
+  },
+  "api_gateway": {
+    "main.py": true,
+    "middleware.py": true,
+    "requirements.txt": true,
+    "fastapi_import": true,
+    "middleware_usage": true,
+    "health_endpoint": true,
+    "service_routing": true,
+    "cors_config": true
+  },
+  "documentation": {
+    "docs/README.md": true,
+    "docs/ARCHITECTURE.md": true,
+    "docs/SETUP_GUIDE.md": true
+  },
+  "docker": {
+    "docker-compose.yml": true,
+    "Dockerfile": true
+  }
+}
