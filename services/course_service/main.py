@@ -18,6 +18,7 @@ from src.core.logging_config import setup_logging
 from src.data_engineering.db_utils import create_all_tables
 from src.api.v1.endpoints import courses
 from shared.event_broker import EventBroker
+from tenacity import retry, stop_after_delay, wait_fixed
 from shared.hooks_system import hooks as hook_manager
 from shared.exception_handlers import setup_global_exception_handling
 from services.course_service.database import engine
@@ -52,19 +53,22 @@ app.include_router(courses.router, prefix="/courses", tags=["courses"])
 # Event broker and hooks setup (optional in local dev)
 event_broker = EventBroker(settings.RABBITMQ_URL or "")
 
+@retry(stop=stop_after_delay(20), wait=wait_fixed(2), reraise=False)
+async def _connect_broker_with_retry():
+    if settings.RABBITMQ_URL:
+        await event_broker.connect()
+        logger.info("Event broker connected successfully")
+
+
 @app.on_event("startup")
 async def startup_event():
+    # Ensure tables exist in dev
+    create_all_tables()
     try:
-        # Ensure tables exist in dev
-        create_all_tables()
-        if settings.RABBITMQ_URL:
-            await event_broker.connect()
-            logger.info("Event broker connected successfully")
-        logger.info("Course service started successfully")
+        await _connect_broker_with_retry()
     except Exception as e:
-        logger.error(f"Failed to start course service: {e}")
-        # Do not block startup in dev
-        logger.warning("Continuing without event broker connection. Messaging features disabled.")
+        logger.warning(f"Broker not available, continuing without it: {e}")
+    logger.info("Course service started successfully")
 
 @app.on_event("shutdown")
 async def shutdown_event():

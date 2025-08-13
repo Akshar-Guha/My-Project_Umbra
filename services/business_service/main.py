@@ -8,6 +8,7 @@ from src.core.logging_config import setup_logging
 
 
 from shared.event_broker import EventBroker
+from tenacity import retry, stop_after_delay, wait_fixed
 from shared.hooks_system import hooks as hook_manager
 from shared.exception_handlers import setup_global_exception_handling, add_exception_handlers
 from services.business_service.database import engine
@@ -41,18 +42,22 @@ add_exception_handlers(app, service_name="business-service")
 event_broker = EventBroker(settings.RABBITMQ_URL)
 
 
+@retry(stop=stop_after_delay(20), wait=wait_fixed(2), reraise=False)
+async def _connect_broker_with_retry():
+    await event_broker.connect()
+    logger.info("Event broker connected successfully")
+
+
 @app.on_event("startup")
 async def startup_event():
     try:
-                # Defer router inclusion to avoid startup crashes
+        # Defer router inclusion to avoid startup crashes
         from src.api.v1.endpoints import businesses
         app.include_router(businesses.router, prefix="/businesses", tags=["businesses"])
 
-        await event_broker.connect()
-        logger.info("Event broker connected successfully")
+        await _connect_broker_with_retry()
     except Exception as e:
-        logger.error(f"Failed to connect to event broker: {e}")
-        raise
+        logger.warning(f"Broker not available, continuing without it: {e}")
 
 
 @app.on_event("shutdown")

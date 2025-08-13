@@ -29,27 +29,56 @@ def check_docker():
         print("❌ Docker is not installed. Please install Docker Desktop.")
         return False
 
-def check_docker_compose():
-    """Check if docker-compose is available"""
+def _has_docker_compose_v2() -> bool:
+    """Return True if 'docker compose' (v2) is available."""
+    try:
+        result = subprocess.run(['docker', 'compose', 'version'], capture_output=True, text=True)
+        return result.returncode == 0
+    except FileNotFoundError:
+        return False
+
+
+def _has_docker_compose_v1() -> bool:
+    """Return True if 'docker-compose' (v1) is available."""
     try:
         result = subprocess.run(['docker-compose', '--version'], capture_output=True, text=True)
-        print("✅ Docker Compose is available")
-        return True
+        return result.returncode == 0
     except FileNotFoundError:
-        print("❌ Docker Compose is not installed.")
         return False
+
+
+def get_compose_cmd() -> list:
+    """Return the compose command as a list (['docker','compose'] or ['docker-compose'])."""
+    if _has_docker_compose_v2():
+        return ['docker', 'compose']
+    if _has_docker_compose_v1():
+        return ['docker-compose']
+    return []
+
+
+def check_docker_compose():
+    """Check if some form of Docker Compose is available"""
+    cmd = get_compose_cmd()
+    if not cmd:
+        print("❌ Docker Compose (v1 or v2) is not installed.")
+        return False
+    print("✅ Docker Compose is available (using: {} )".format(' '.join(cmd)))
+    return True
 
 def stop_existing_containers():
     """Stop any existing containers"""
     print("\n🔄 Stopping existing containers...")
-    subprocess.run(['docker-compose', 'down'], cwd=project_root)
+    cmd = get_compose_cmd() or ['docker-compose']
+    # Remove orphans to avoid port conflicts from older dev stacks
+    subprocess.run([*cmd, 'down', '--remove-orphans'], cwd=project_root)
     time.sleep(2)
 
 def build_services():
     """Build all service containers"""
     print("\n🔨 Building service containers...")
+    cmd = get_compose_cmd() or ['docker-compose']
     result = subprocess.run(
-        ['docker-compose', 'build'],
+        [*cmd, 'build'],
         cwd=project_root,
         capture_output=False,
         text=True
@@ -63,8 +92,9 @@ def build_services():
 def start_services():
     """Start all services"""
     print("\n🚀 Starting services...")
+    cmd = get_compose_cmd() or ['docker-compose']
     result = subprocess.run(
-        ['docker-compose', 'up', '-d'],
+        [*cmd, 'up', '-d'],
         cwd=project_root,
         capture_output=False,
         text=True
