@@ -37,3 +37,13 @@ def setup_global_exception_handling(service_name: str, app: FastAPI) -> None:
         )
 
     logger.info("Custom exception handlers added.")
+
+
+# Backward compatibility shim for legacy imports
+def add_exception_handlers(app: FastAPI, service_name: str | None = None) -> None:
+    """Legacy alias. Prefer setup_global_exception_handling.
+
+    Some older modules import add_exception_handlers(app, ...). Keep this
+    thin wrapper to avoid ImportError in legacy paths.
+    """
+    setup_global_exception_handling(service_name or "application", app)

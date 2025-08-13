@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import UUID
 import uuid
 
 from src.core.enums import UserRole, Environment
-from src.data_engineering.database_models import Base
+from .database import Base
 
 class ServiceUser(Base):
     """

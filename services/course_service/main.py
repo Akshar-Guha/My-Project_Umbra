@@ -15,11 +15,13 @@ from fastapi.middleware.cors import CORSMiddleware
 # Import from src
 from src.core.config import settings
 from src.core.logging_config import setup_logging
+from src.data_engineering.db_utils import create_all_tables
 from src.api.v1.endpoints import courses
 from shared.event_broker import EventBroker
-from shared.hooks_system import HookManager
-from shared.exception_handlers import add_exception_handlers
-from .database import engine
+from shared.hooks_system import hooks as hook_manager
+from shared.exception_handlers import setup_global_exception_handling
+from services.course_service.database import engine
+import os
 
 # Setup logging
 setup_logging()
@@ -42,23 +44,27 @@ app.add_middleware(
 )
 
 # Add exception handlers
-add_exception_handlers(app)
+setup_global_exception_handling("course-service", app)
 
 # Include routers
 app.include_router(courses.router, prefix="/courses", tags=["courses"])
 
-# Event broker and hooks setup
-event_broker = EventBroker(settings.RABBITMQ_URL)
-hook_manager = HookManager()
+# Event broker and hooks setup (optional in local dev)
+event_broker = EventBroker(settings.RABBITMQ_URL or "")
 
 @app.on_event("startup")
 async def startup_event():
     try:
-        await event_broker.connect()
-        logger.info("Event broker connected successfully")
+        # Ensure tables exist in dev
+        create_all_tables()
+        if settings.RABBITMQ_URL:
+            await event_broker.connect()
+            logger.info("Event broker connected successfully")
+        logger.info("Course service started successfully")
     except Exception as e:
-        logger.error(f"Failed to connect to event broker: {e}")
-        raise
+        logger.error(f"Failed to start course service: {e}")
+        # Do not block startup in dev
+        logger.warning("Continuing without event broker connection. Messaging features disabled.")
 
 @app.on_event("shutdown")
 async def shutdown_event():
@@ -86,7 +92,7 @@ def readiness_check():
     except Exception as e:
         logger.error(f"DB readiness check failed: {e}")
 
-    broker_ok = event_broker.is_connected()
+    broker_ok = (not settings.RABBITMQ_URL) or event_broker.is_connected()
     status = "ready" if db_ok and broker_ok else "not_ready"
     return {
         "status": status,

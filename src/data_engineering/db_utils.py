@@ -26,6 +26,10 @@ def _normalize_sync_database_url(raw_url: str | None) -> str:
     Falls back to an in-memory SQLite DB for test/import stability when unset.
     """
     if not raw_url or raw_url.strip() == "":
+        # Prefer service-specific URLs in microservice containers
+        service_url = os.getenv("COURSE_DATABASE_URL") or os.getenv("USER_DATABASE_URL")
+        if service_url:
+            return service_url
         # Safe fallback for tests/imports
         return os.getenv("TEST_DATABASE_URL", "sqlite+pysqlite:///:memory:")
 

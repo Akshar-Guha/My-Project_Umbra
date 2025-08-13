@@ -8,9 +8,9 @@ from src.core.logging_config import setup_logging
 
 
 from shared.event_broker import EventBroker
-from shared.hooks_system import HookManager
-from shared.exception_handlers import add_exception_handlers
-from .database import engine
+from shared.hooks_system import hooks as hook_manager
+from shared.exception_handlers import setup_global_exception_handling, add_exception_handlers
+from services.business_service.database import engine
 
 # Setup logging
 setup_logging()
@@ -32,14 +32,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Add exception handlers
-add_exception_handlers(app)
+# Add exception handlers (use legacy-friendly wrapper)
+add_exception_handlers(app, service_name="business-service")
 
 
 
 # Event broker and hooks setup
 event_broker = EventBroker(settings.RABBITMQ_URL)
-hook_manager = HookManager()
 
 
 @app.on_event("startup")

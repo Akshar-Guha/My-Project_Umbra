@@ -52,18 +52,48 @@ services:
       - ./src:/app/src
       - ./shared:/app/shared
 
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: frontend-dev
-    ports:
-      - "3000:80"
+  course-db:
+    image: postgres:13-alpine
+    container_name: course-db-dev
     environment:
-      - VITE_API_BASE_URL=http://localhost:8001
-      - VITE_USER_SERVICE_URL=http://localhost:8001
+      POSTGRES_USER: ${COURSE_POSTGRES_USER:-course}
+      POSTGRES_PASSWORD: ${COURSE_POSTGRES_PASSWORD:-password}
+      POSTGRES_DB: ${COURSE_POSTGRES_DB:-course_db}
+    ports:
+      - "5434:5432"
+    volumes:
+      - course_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${COURSE_POSTGRES_USER:-course} -d ${COURSE_POSTGRES_DB:-course_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  course_service:
+    build:
+      context: .
+      dockerfile: services/course_service/Dockerfile
+    container_name: course-service-dev
     depends_on:
-      - user_service
+      course-db:
+        condition: service_healthy
+    ports:
+      - "8002:8000"
+    environment:
+      - ENVIRONMENT=development
+      - PYTHONPATH=/app
+      - DATABASE_URL=postgresql://${COURSE_POSTGRES_USER:-course}:${COURSE_POSTGRES_PASSWORD:-password}@course-db:5432/${COURSE_POSTGRES_DB:-course_db}
+      - COURSE_DATABASE_URL=postgresql://${COURSE_POSTGRES_USER:-course}:${COURSE_POSTGRES_PASSWORD:-password}@course-db:5432/${COURSE_POSTGRES_DB:-course_db}
+      - RABBITMQ_URL=
+    volumes:
+      - ./services/course_service:/app/services/course_service
+      - ./src:/app/src
+      - ./shared:/app/shared
+
+  
+
+  
 
 volumes:
   user_db_data:
+  course_db_data:

@@ -16,7 +16,7 @@ from pydantic import BaseModel, validator
 from pydantic_settings import BaseSettings
 
 from shared.event_broker import EventBroker
-from shared.exception_handlers import setup_global_exception_handling
+from shared.exception_handlers import setup_global_exception_handling, add_exception_handlers
 from src.core.config import settings
 from src.core.enums import (
     CircuitBreakerStatus,
@@ -188,8 +188,9 @@ app.add_middleware(
 )
 
 
-# Add exception handlers
+# Add exception handlers (new and legacy)
 setup_global_exception_handling("API Gateway", app)
+add_exception_handlers(app, service_name="API Gateway")
 
 
 # Event broker setup

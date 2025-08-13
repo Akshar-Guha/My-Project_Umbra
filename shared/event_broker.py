@@ -38,7 +38,7 @@ class EventBroker:
                 logger.info("Attempting to connect to RabbitMQ...")
                 self._connection = await aio_pika.connect_robust(self.amqp_url)
                 self._channel = await self._connection.channel()
-                self._connection.add_close_callback(self._on_connection_closed)
+                # RobustConnection handles reconnection internally; explicit close callbacks are not required
                 logger.info("Successfully configured RabbitMQ event broker.")
             except Exception as e:
                 logger.error(f"Failed to connect to RabbitMQ: {e}", exc_info=True)

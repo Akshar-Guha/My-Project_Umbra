@@ -1,25 +1,26 @@
 import React, { useState } from 'react';
 import { register } from '../services/api';
-import { UserCreate } from '../types';
+
 
 interface RegisterProps {
   onRegisterSuccess: () => void;
 }
 
+// Minimal user creation interface for registration
+interface MinimalUserCreate {
+  user_identifier: string;
+  password: string;
+}
+
 const Register: React.FC<RegisterProps> = ({ onRegisterSuccess }) => {
-  const [formData, setFormData] = useState<UserCreate>({
-    user_identifier: '',
-    password: '',
-    learning_goals: '',
-    current_skill_level: 'beginner',
-    preferred_learning_style: 'mixed',
-    time_availability: 'medium',
-    career_field: '',
+  const [formData, setFormData] = useState<MinimalUserCreate>({
+    user_identifier: "",
+    password: "",
   });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData(prevState => ({ ...prevState, [name]: value }));
   };
@@ -30,10 +31,34 @@ const Register: React.FC<RegisterProps> = ({ onRegisterSuccess }) => {
     setLoading(true);
 
     try {
+      if (!formData.user_identifier.trim()) {
+        setError('Username is required');
+        return;
+      }
+      if (!formData.password || formData.password.length < 8) {
+        setError('Password must be at least 8 characters');
+        return;
+      }
       await register(formData);
       onRegisterSuccess();
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Registration failed');
+      // Normalize backend error shapes (FastAPI/Pydantic may return arrays/objects)
+      const data = err?.response?.data;
+      const detail = data?.detail ?? data;
+      let message = 'Registration failed';
+      if (typeof detail === 'string') {
+        message = detail;
+      } else if (Array.isArray(detail)) {
+        // pydantic v2 error list
+        const msgs = detail.map((d: any) => d?.msg || d?.message || JSON.stringify(d)).filter(Boolean);
+        if (msgs.length) message = msgs.join('; ');
+      } else if (detail && typeof detail === 'object') {
+        // Single error object
+        message = detail.msg || detail.message || JSON.stringify(detail);
+      } else if (err?.message) {
+        message = err.message;
+      }
+      setError(String(message));
     } finally {
       setLoading(false);
     }
@@ -53,51 +78,10 @@ const Register: React.FC<RegisterProps> = ({ onRegisterSuccess }) => {
           {/* Password */}
           <div>
             <label htmlFor="password" className="text-sm font-medium text-gray-700">Password</label>
-            <input type="password" name="password" value={formData.password} onChange={handleChange} required className="w-full px-3 py-2 mt-1 border border-gray-300 rounded-md shadow-sm" />
+            <input type="password" name="password" value={formData.password} onChange={handleChange} required minLength={8} className="w-full px-3 py-2 mt-1 border border-gray-300 rounded-md shadow-sm" />
           </div>
 
-          {/* Career Field */}
-          <div>
-            <label htmlFor="career_field" className="text-sm font-medium text-gray-700">Target Career Field</label>
-            <input type="text" name="career_field" value={formData.career_field} onChange={handleChange} className="w-full px-3 py-2 mt-1 border border-gray-300 rounded-md shadow-sm" />
-          </div>
 
-          {/* Learning Goals */}
-          <div>
-            <label htmlFor="learning_goals" className="text-sm font-medium text-gray-700">Learning Goals (optional, comma-separated)</label>
-            <input type="text" name="learning_goals" value={formData.learning_goals} onChange={handleChange} className="w-full px-3 py-2 mt-1 border border-gray-300 rounded-md shadow-sm" />
-          </div>
-
-          {/* Skill Level */}
-          <div>
-            <label htmlFor="current_skill_level" className="text-sm font-medium text-gray-700">Current Skill Level</label>
-            <select name="current_skill_level" value={formData.current_skill_level} onChange={handleChange} className="w-full px-3 py-2 mt-1 border border-gray-300 rounded-md shadow-sm">
-              <option value="beginner">Beginner</option>
-              <option value="intermediate">Intermediate</option>
-              <option value="advanced">Advanced</option>
-            </select>
-          </div>
-
-          {/* Learning Style */}
-          <div>
-            <label htmlFor="preferred_learning_style" className="text-sm font-medium text-gray-700">Preferred Learning Style</label>
-            <select name="preferred_learning_style" value={formData.preferred_learning_style} onChange={handleChange} className="w-full px-3 py-2 mt-1 border border-gray-300 rounded-md shadow-sm">
-              <option value="visual">Visual</option>
-              <option value="auditory">Auditory</option>
-              <option value="kinesthetic">Kinesthetic</option>
-              <option value="mixed">Mixed</option>
-            </select>
-          </div>
-
-          {/* Time Availability */}
-          <div>
-            <label htmlFor="time_availability" className="text-sm font-medium text-gray-700">Time Availability</label>
-            <select name="time_availability" value={formData.time_availability} onChange={handleChange} className="w-full px-3 py-2 mt-1 border border-gray-300 rounded-md shadow-sm">
-              <option value="low">Low (&lt; 5 hrs/week)</option>
-              <option value="medium">Medium (5-10 hrs/week)</option>
-              <option value="high">High (&gt; 10 hrs/week)</option>
-            </select>
-          </div>
 
           {error && <p className="text-sm text-red-600">{error}</p>}
           

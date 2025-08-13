@@ -1,6 +1,8 @@
 # microservices/user-service/schemas.py
 
-from pydantic import BaseModel, EmailStr, Field, validator
+from pydantic import BaseModel, EmailStr, Field
+from pydantic.functional_validators import field_validator
+from pydantic.config import ConfigDict
 from typing import Optional, List
 from datetime import datetime
 from uuid import UUID
@@ -20,7 +22,8 @@ class UserCreate(UserBase):
     """Schema for user creation"""
     password: str = Field(..., min_length=8)
 
-    @validator('password')
+    @field_validator('password')
+    @classmethod
     def validate_password(cls, password):
         """Basic password validation"""
         if len(password) < 8:
@@ -34,8 +37,7 @@ class UserResponse(UserBase):
     created_at: datetime
     updated_at: Optional[datetime]
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class UserProfileBase(BaseModel):
@@ -55,8 +57,7 @@ class UserProfileResponse(UserProfileBase):
     id: UUID
     user_id: UUID
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class UserWithProfile(UserResponse):

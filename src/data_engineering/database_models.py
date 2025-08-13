@@ -15,7 +15,8 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.orm import relationship, declarative_base
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import JSON
 from datetime import datetime
 import uuid
 
@@ -393,7 +394,8 @@ class Recommendation(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), index=True, nullable=False)
-    recommended_course_ids = Column(JSONB, nullable=False)
+    # Use SQLAlchemy JSON for cross-database compatibility (works with SQLite, Postgres)
+    recommended_course_ids = Column(JSON, nullable=False)
     reason = Column(String)
     created_at = Column(DateTime, server_default=func.now())
 

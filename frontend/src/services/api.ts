@@ -1,8 +1,10 @@
 import axios from 'axios';
 import { Course, UserCreate } from '../types';
 
+const API_BASE_URL = (import.meta as any).env?.VITE_API_BASE_URL || '/api';
+
 const apiClient = axios.create({
-  baseURL: '/api',
+  baseURL: API_BASE_URL,
 });
 
 // Dedicated client for user service to bypass gateway for registration flow
@@ -59,8 +61,18 @@ export const register = async (userData: UserCreate): Promise<any> => {
 };
 
 export const getCourses = async (): Promise<Course[]> => {
-  const response = await apiClient.get('/courses');
-  return response.data;
+  try {
+    const response = await apiClient.get('/courses');
+    return response.data;
+  } catch (err: any) {
+    const status = err?.response?.status;
+    // In user-service-only dev mode, the courses endpoint may not exist.
+    // Treat missing/unavailable courses service as empty list.
+    if (status === 404 || status === 502 || status === 503) {
+      return [];
+    }
+    throw err;
+  }
 };
 
 // MCP-related API functions

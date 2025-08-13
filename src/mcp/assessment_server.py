@@ -8,7 +8,7 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from src.mcp.base_server import BaseMCPServer, MCPResource, MCPTool, MCPResourceType
-from src.core.database import get_db
+from src.data_engineering.db_utils import get_db
 from src.services.llm_service import LLMService
 from src.api.v1.schemas import LLMQuery
 import logging

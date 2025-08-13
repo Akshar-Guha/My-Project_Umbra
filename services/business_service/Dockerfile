@@ -24,6 +24,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r requirements.txt
 
 # Copy the rest of the application source code
+COPY ./services/__init__.py /app/services/__init__.py
 COPY ./services/business_service/ /app/services/business_service
 COPY ./src/ /app/src/
 COPY ./shared/ /app/shared/

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func, and_
 
 from src.mcp.base_server import BaseMCPServer, MCPResource, MCPTool, MCPResourceType
-from src.core.database import get_db
+from src.data_engineering.db_utils import get_db
 from src.data_engineering.database_models import Course, LearningProgress, User
 import logging
 

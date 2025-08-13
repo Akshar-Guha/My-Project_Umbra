@@ -26,6 +26,8 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 # Copy only necessary sources
 COPY ./src /app/src
 COPY ./shared /app/shared
+# Ensure package init is present so 'services.user_service' imports work
+COPY ./services/__init__.py /app/services/__init__.py
 COPY ./services/user_service /app/services/user_service
 
 # Clean up __pycache__ directories to prevent stale code issues
@@ -38,11 +40,10 @@ ENV PYTHONPATH=/app:/app/src
 RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
 USER appuser
 
-# Change to user service directory for execution
-WORKDIR /app/services/user_service
+# The WORKDIR should remain at the project root /app
 
 # Expose the service port
 EXPOSE 8000
 
-# Run the application
-CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Run the application with Uvicorn
+CMD ["uvicorn", "services.user_service.main:app", "--host", "0.0.0.0", "--port", "8000"]

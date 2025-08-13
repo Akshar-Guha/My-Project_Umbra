@@ -26,6 +26,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 # Copy only necessary sources
 COPY ./src /app/src
 COPY ./shared /app/shared
+COPY ./services/__init__.py /app/services/__init__.py
 COPY ./services/notification_service /app/services/notification_service
 
 # Set PYTHONPATH to include project root

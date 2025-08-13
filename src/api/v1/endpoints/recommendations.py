@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import List
+from sqlalchemy import inspect
 
 from src.data_engineering.db_utils import get_db
 from src.model_development.recommendation.recommendation_model import (
@@ -33,10 +34,32 @@ async def startup_event():
     Loads the recommendation model and potentially retrains it.
     """
     logger.info("Recommendation service starting up...")
-    with get_db() as db:
+    # get_db() is a FastAPI dependency generator; use it properly without 'with'
+    db_gen = get_db()
+    db = next(db_gen)
+    try:
+        # Avoid blocking app startup if the courses table isn't ready yet
+        try:
+            engine = db.get_bind()
+            if engine is not None and not inspect(engine).has_table("courses"):
+                logger.warning(
+                    "Skipping recommendations init: 'courses' table not found."
+                )
+                return
+        except Exception:
+            logger.warning(
+                "Skipping recommendations init: unable to inspect DB for 'courses' table."
+            )
+            return
+
         reco_model_instance.load_model(db_session=db)
         reco_model_instance.retrain_model_if_needed(db_session=db)
-    logger.info("Recommendation model loaded and ready.")
+        logger.info("Recommendation model loaded and ready.")
+    finally:
+        try:
+            db.close()
+        except Exception:
+            pass
 
 
 @router.get(

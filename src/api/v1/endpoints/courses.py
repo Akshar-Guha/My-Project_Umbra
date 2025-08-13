@@ -7,7 +7,7 @@ import uuid
 import logging
 
 from src.data_engineering.db_utils import get_db
-from src.data_collection.data_ingestion import validate_scraped_data
+from src.data_collection.validation import validate_scraped_data
 from src.api.v1.schemas import CourseCreate, Course
 from src.api.v1 import crud  # Import the crud module
 from src.utils.logging_utils import log_api_request

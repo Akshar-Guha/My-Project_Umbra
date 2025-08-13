@@ -1,9 +1,13 @@
 import logging
+import os
+from datetime import datetime, timedelta
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from uuid import UUID
+from jose import jwt
 
 from shared.event_broker import EventBroker
 from shared.exception_handlers import setup_global_exception_handling
@@ -11,10 +15,19 @@ from shared.hooks_system import hooks as hook_manager
 from src.core.config import settings
 from src.core.logging_config import setup_logging
 
-from .crud import create_user, delete_user, get_user, get_users, update_user
-from .database import engine, get_db
-from .models import Base
-from .schemas import (
+from services.user_service.crud import (
+    create_user,
+    delete_user,
+    get_user,
+    get_user_by_username,
+    get_users,
+    update_user,
+    verify_password,
+)
+from sqlalchemy.exc import IntegrityError
+from services.user_service.database import engine, get_db
+from services.user_service.models import Base
+from services.user_service.schemas import (
     UserCreate,
     UserResponse,
     UserUpdate,
@@ -26,15 +39,22 @@ from .schemas import (
 setup_logging()
 logger = logging.getLogger(__name__)
 
-# Create database tables
-Base.metadata.create_all(bind=engine)
-
 # Create FastAPI app
 app = FastAPI(
     title="User Service",
     description="Manages user-related operations in the Umbra Educational Platform",
     version=settings.API_VERSION,
 )
+
+# Basic JWT config for development
+JWT_SECRET_KEY = os.getenv("USER_SERVICE_JWT_SECRET", "dev-user-service-secret-key")
+JWT_ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
+
+@app.on_event("startup")
+def on_startup():
+    # Create the database tables if they don't exist
+    Base.metadata.create_all(bind=engine)
 
 # Add CORS middleware
 # Prefer parsed list BACKEND_CORS_ORIGINS; fallback to split CORS_ORIGINS string
@@ -56,7 +76,7 @@ setup_global_exception_handling(service_name="user-service", app=app)
 
 # Event broker and hooks setup
 # NOTE: RabbitMQ URL is optional for dev setup
-event_broker = EventBroker(settings.RABBITMQ_URL)
+event_broker = EventBroker(settings.RABBITMQ_URL or "")
 
 
 
@@ -64,13 +84,14 @@ event_broker = EventBroker(settings.RABBITMQ_URL)
 async def startup_event():
     """Connect to event broker on startup if configured."""
     try:
-        if event_broker.broker_url:
+        if settings.RABBITMQ_URL:
             await event_broker.connect()
             logger.info("Event broker connected successfully")
         logger.info("User service started successfully")
     except Exception as e:
+        # Do not block service startup if broker is unavailable in development
         logger.error(f"Failed to start user service: {e}")
-        raise
+        logger.warning("Continuing without event broker connection. Messaging features will be disabled.")
 
 
 @app.on_event("shutdown")
@@ -106,7 +127,7 @@ def readiness_check():
     except Exception as e:
         logger.error(f"DB readiness check failed: {e}")
 
-    broker_ok = not event_broker.broker_url or event_broker.is_connected()
+    broker_ok = (not settings.RABBITMQ_URL) or event_broker.is_connected()
     status = "ready" if db_ok and broker_ok else "not_ready"
     return {
         "status": status,
@@ -134,15 +155,27 @@ async def create_user_endpoint(user: UserCreate, db: Session = Depends(get_db)):
 @app.post("/register", response_model=RegisterResponse)
 async def register_user(payload: RegisterRequest, db: Session = Depends(get_db)):
     """Register a user with only identifier and password."""
+    # Pre-check for duplicates to return a friendly error
+    existing = get_user_by_username(db, payload.user_identifier)
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="Username already exists")
+
     try:
         user = UserCreate(
             username=payload.user_identifier,
-            email=f"{payload.user_identifier}@local.test",
+            email=f"{payload.user_identifier}@gmail.com",
             password=payload.password,
         )
         db_user = create_user(db=db, user=user)
         logger.info(f"Registered user with ID: {db_user.id}")
         return RegisterResponse(id=db_user.id, user_identifier=db_user.username)
+    except IntegrityError:
+        # Race with another request or duplicate email
+        db.rollback()
+        raise HTTPException(status_code=409, detail="User with same username or email exists")
+    except HTTPException:
+        # Re-raise explicit HTTP errors untouched
+        raise
     except Exception as e:
         logger.error(f"Error during registration: {e}")
         raise HTTPException(status_code=500, detail="Internal server error")
@@ -162,6 +195,25 @@ async def read_users(skip: int = 0, limit: int = 100, db: Session = Depends(get_
     """Get all users with pagination."""
     users = get_users(db, skip=skip, limit=limit)
     return users
+
+
+# Authentication (OAuth2 password flow)
+@app.post("/token")
+def login_for_access_token(
+    form_data: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_db),
+):
+    user = get_user_by_username(db, form_data.username)
+    if not user or not verify_password(form_data.password, user.hashed_password):
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect username or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    to_encode = {"sub": user.username, "exp": expire}
+    token = jwt.encode(to_encode, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
+    return {"access_token": token, "token_type": "bearer"}
 
 
 @app.put("/users/{user_id}", response_model=UserResponse)

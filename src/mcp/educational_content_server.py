@@ -15,7 +15,7 @@ from src.mcp.base_server import (
     MCPTool, 
     MCPResourceType
 )
-from src.core.database import get_db
+from src.data_engineering.db_utils import get_db
 from src.data_engineering.database_models import Course, LearningProgress, User
 from src.model_development.recommendation.recommendation_model import RecommendationModel
 import logging

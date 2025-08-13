@@ -4,8 +4,8 @@ from sqlalchemy.orm import Session
 from uuid import UUID
 from typing import List, Optional
 
-import models
-import schemas
+from services.user_service import models
+from services.user_service import schemas
 from passlib.context import CryptContext
 
 # Initialize password hashing context

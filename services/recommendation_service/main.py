@@ -12,9 +12,9 @@ from src.api.v1.exceptions import (
     ConflictError,
 )
 from shared.event_broker import EventBroker
-from shared.hooks_system import HookManager
-from shared.exception_handlers import add_exception_handlers
-from .database import engine
+from shared.hooks_system import hooks as hook_manager
+from shared.exception_handlers import setup_global_exception_handling, add_exception_handlers
+from services.recommendation_service.database import engine
 
 # Setup logging
 setup_logging()
@@ -36,15 +36,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Add exception handlers
-add_exception_handlers(app)
+# Add exception handlers (use legacy-friendly wrapper)
+add_exception_handlers(app, service_name="recommendation-service")
 
 # Include routers
 app.include_router(recommendations.router, prefix="/recommendations", tags=["recommendations"])
 
 # Event broker and hooks setup
 event_broker = EventBroker(settings.RABBITMQ_URL)
-hook_manager = HookManager()
 
 @app.on_event("startup")
 async def startup_event():
