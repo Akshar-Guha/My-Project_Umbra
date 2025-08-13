@@ -105,17 +105,26 @@ def start_services():
     print("✅ Services started")
     return True
 
-def wait_for_service(service_name, url, max_retries=30):
-    """Wait for a service to be healthy"""
+def wait_for_service(service_name, url, max_retries=60):
+    """Wait for a service to report ready/healthy"""
     print(f"⏳ Waiting for {service_name}...", end="")
+    endpoints = ["/ready", "/health"]
     for i in range(max_retries):
-        try:
-            response = requests.get(f"{url}/health", timeout=2)
-            if response.status_code == 200:
-                print(f" ✅ {service_name} is healthy")
-                return True
-        except:
-            pass
+        for ep in endpoints:
+            try:
+                resp = requests.get(f"{url}{ep}", timeout=3)
+                if resp.status_code == 200:
+                    data = {}
+                    try:
+                        data = resp.json()
+                    except Exception:
+                        pass
+                    # Consider ready if explicit ready or generic 200
+                    if data.get("status") in {"ready", "healthy", "ok"} or resp.status_code == 200:
+                        print(f" ✅ {service_name} is healthy")
+                        return True
+            except Exception:
+                pass
         time.sleep(2)
         print(".", end="", flush=True)
     print(f" ❌ {service_name} failed to start")
