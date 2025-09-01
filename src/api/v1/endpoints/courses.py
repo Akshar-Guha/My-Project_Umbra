@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from sqlalchemy.orm import Session
-from typing import List, Optional
+from typing import List, Optional, Tuple
 import json
 import time
 import uuid
@@ -9,6 +9,8 @@ import logging
 from src.data_engineering.db_utils import get_db
 from src.data_collection.validation import validate_scraped_data
 from src.api.v1.schemas import CourseCreate, Course
+from src.core.config import settings
+from redis.asyncio import Redis
 from src.api.v1 import crud  # Import the crud module
 from src.utils.logging_utils import log_api_request
 from src.core.logging_config import request_id_var
@@ -18,6 +20,52 @@ from src.api.v1.security import get_current_active_user  # Corrected import path
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+# Lazy Redis client singleton
+_redis: Optional[Redis] = None
+
+async def _get_redis() -> Optional[Redis]:
+    global _redis
+    if _redis is None and settings.REDIS_URL:
+        _redis = Redis.from_url(settings.REDIS_URL, decode_responses=True)
+    return _redis
+
+def _courses_cache_key(skip: int, limit: int, sort_by: Optional[str], sort_order: Optional[str], filter_criteria: Optional[str]) -> str:
+    return f"courses:list:skip={skip}:limit={limit}:sort_by={sort_by or ''}:sort_order={sort_order or ''}:filter={filter_criteria or ''}"
+
+async def _serialize_courses(courses: List[Course]) -> str:
+    # Courses are ORM objects; convert via Pydantic model
+    payload = [Course.model_validate(c).model_dump() for c in courses]
+    import json
+    return json.dumps(payload)
+
+async def _deserialize_courses(data: str) -> List[Course]:
+    import json
+    raw = json.loads(data)
+    return [Course(**item) for item in raw]
+
+
+@router.post(
+    "",
+    summary="Create single Course",
+    tags=["Courses"],
+    response_model=Course,
+)
+@log_api_request
+async def create_course(course: CourseCreate, db: Session = Depends(get_db)):
+    """Create a single course (ergonomic endpoint alongside batch create)."""
+    try:
+        created = crud.create_course(db, course)
+        logger.info(
+            "Created single course",
+            extra={"course_id": getattr(created, "id", None), "url": created.url},
+        )
+        return created
+    except HTTPException:
+        raise
+    except Exception:
+        logger.error("Unhandled error creating single course", exc_info=True)
+        raise
 
 
 @router.post(
@@ -114,7 +162,7 @@ async def ingest_courses(
     "/", summary="Get All Courses", tags=["Courses"], response_model=List[Course]
 )
 @log_api_request
-def read_courses(
+async def read_courses(
     skip: int = 0,
     limit: int = 100,
     sort_by: Optional[str] = Query(
@@ -170,6 +218,21 @@ def read_courses(
 
     try:
         start_time = time.time()
+        cache = await _get_redis()
+        key = _courses_cache_key(skip, limit, sort_by, sort_order, filter_criteria)
+        cached: Optional[str] = None
+        if cache:
+            cached = await cache.get(key)
+        if cached:
+            courses = await _deserialize_courses(cached)
+            duration = time.time() - start_time
+            logger.info(
+                "Courses cache hit",
+                extra={"hit": True, "duration_seconds": duration, "key": key},
+            )
+            return courses
+
+        # Cache miss; fetch from DB
         courses = crud.get_courses(
             db,
             skip=skip,
@@ -178,6 +241,17 @@ def read_courses(
             sort_order=sort_order,
             filter_criteria=parsed_filter_criteria,
         )
+
+        # Basic stampede protection: lock during set
+        if cache:
+            lock_key = f"{key}:lock"
+            have_lock = await cache.set(lock_key, "1", nx=True, ex=5)
+            try:
+                if have_lock:
+                    await cache.set(key, await _serialize_courses(courses), ex=90)
+            finally:
+                if have_lock:
+                    await cache.delete(lock_key)
 
         duration = time.time() - start_time
         logger.info(

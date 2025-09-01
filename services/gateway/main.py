@@ -14,10 +14,15 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, validator
 from pydantic_settings import BaseSettings
+from tenacity import retry, stop_after_delay, wait_fixed
+from urllib.parse import urlparse, urlunparse
 
 from shared.event_broker import EventBroker
 from shared.exception_handlers import setup_global_exception_handling, add_exception_handlers
 from src.core.config import settings
+from src.core.security_config import startup_security_check
+from src.core.security_middleware import setup_security_middleware, add_security_exception_handlers
+from src.core.observability import initialize_observability, add_correlation_id_to_span
 from src.core.enums import (
     CircuitBreakerStatus,
     Environment,
@@ -165,6 +170,19 @@ class ServiceRouter:
 gateway_settings: Optional[APIGatewaySettings] = None
 service_router: Optional[ServiceRouter] = None
 
+# Monolith (MCP) upstream base URL for explicit routes
+MONOLITH_API_URL = os.getenv("MONOLITH_API_URL", "http://mcp-service:8000")
+
+# Known internal service hostnames for Location header rewrite
+INTERNAL_SERVICE_HOSTS = {
+    "user-service",
+    "course-service",
+    "business-service",
+    "recommendation-service",
+    "notification-service",
+    "mcp-service",
+}
+
 
 # Create FastAPI app
 app = FastAPI(
@@ -173,19 +191,8 @@ app = FastAPI(
     version=settings.API_VERSION,
 )
 
-# Security Middleware
-app.add_middleware(
-    TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "*.umbraedu.com"]
-)
-
-# CORS Middleware
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# Set up comprehensive security middleware
+setup_security_middleware(app)
 
 
 # Add exception handlers (new and legacy)
@@ -198,11 +205,27 @@ RABBITMQ_URL = os.getenv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/")
 event_broker = EventBroker(amqp_url=RABBITMQ_URL)
 hook_manager = None  # Initialized in startup_event to avoid circular imports
 
+# Shared httpx client for reuse (lower latency)
+_httpx_client: Optional[httpx.AsyncClient] = None
+
+
+@retry(stop=stop_after_delay(20), wait=wait_fixed(2), reraise=False)
+async def _connect_broker_with_retry():
+    await event_broker.connect()
+    logger.info("Event broker connected successfully")
+
 
 @app.on_event("startup")
 async def startup_event():
     """Handle application startup events."""
     from shared.hooks_system import hooks
+
+    # Perform security checks first
+    startup_security_check()
+    
+    # Initialize observability (SigNoz + OpenTelemetry)
+    tracer, metrics = initialize_observability("umbra-gateway")
+    logger.info("🔍 Gateway observability initialized")
 
     global hook_manager, gateway_settings, service_router
     hook_manager = hooks
@@ -210,13 +233,18 @@ async def startup_event():
     gateway_settings = APIGatewaySettings()
     service_router = ServiceRouter(gateway_settings.SERVICES)
 
+    # Initialize shared HTTP client
+    global _httpx_client
+    _httpx_client = httpx.AsyncClient(
+        timeout=httpx.Timeout(gateway_settings.REQUEST_TIMEOUT),
+        limits=httpx.Limits(max_keepalive_connections=gateway_settings.MAX_CONNECTIONS),
+        follow_redirects=False,
+    )
+
     try:
-        await event_broker.connect()
-        # await hook_manager.trigger("startup")
-        logger.info("Event broker connected successfully")
+        await _connect_broker_with_retry()
     except Exception as e:
-        logger.error(f"Failed to connect to event broker: {e}")
-        raise
+        logger.warning(f"Broker not available, continuing without it: {e}")
 
 
 @app.on_event("shutdown")
@@ -227,6 +255,13 @@ async def shutdown_event():
         logger.info("Event broker connection closed")
     except Exception as e:
         logger.error(f"Error closing event broker connection: {e}")
+    # Close shared HTTP client
+    global _httpx_client
+    try:
+        if _httpx_client:
+            await _httpx_client.aclose()
+    except Exception as e:
+        logger.error(f"Error closing httpx client: {e}")
 
 
 @app.get("/ready", tags=["Monitoring"])
@@ -292,6 +327,69 @@ async def list_services():
     )
 
 
+def _sanitize_response_headers(raw_headers: Dict[str, str]) -> Dict[str, str]:
+    hop_by_hop = {
+        "connection",
+        "keep-alive",
+        "proxy-authenticate",
+        "proxy-authorization",
+        "te",
+        "trailers",
+        "transfer-encoding",
+        "upgrade",
+        "host",
+    }
+    headers = {k: v for k, v in raw_headers.items() if k.lower() not in hop_by_hop}
+    # Rewrite Location headers to avoid leaking container hostnames
+    loc = headers.get("location") or headers.get("Location")
+    if loc:
+        try:
+            parsed = urlparse(loc)
+            # If absolute URL and points to internal service, rewrite to relative
+            if parsed.scheme and parsed.netloc:
+                hostname = parsed.hostname or ""
+                if hostname in INTERNAL_SERVICE_HOSTS:
+                    new_loc = parsed.path
+                    if parsed.query:
+                        new_loc += f"?{parsed.query}"
+                    if parsed.fragment:
+                        new_loc += f"#{parsed.fragment}"
+                    headers["Location"] = new_loc
+                    headers.pop("location", None)
+        except Exception:
+            pass
+    return headers
+
+async def _proxy_to_url(full_url: str, request: Request) -> FastAPIResponse:
+    global _httpx_client
+    if _httpx_client is None:
+        _httpx_client = httpx.AsyncClient(
+            timeout=httpx.Timeout(gateway_settings.REQUEST_TIMEOUT),
+            limits=httpx.Limits(max_keepalive_connections=gateway_settings.MAX_CONNECTIONS),
+            follow_redirects=False,
+        )
+    body = await request.body()
+    headers = dict(request.headers)
+    headers.pop("host", None)
+    start_time = time.time()
+    try:
+        response = await _httpx_client.request(
+            method=request.method,
+            url=full_url,
+            headers=headers,
+            content=body,
+        )
+    except httpx.RequestError as e:
+        logger.error(f"Proxy request failed to {full_url}: {e}")
+        raise
+    duration = time.time() - start_time
+    logger.info(f"Proxied {request.method} {request.url.path} -> {full_url} {response.status_code} in {duration:.2f}s")
+    return FastAPIResponse(
+        content=response.content,
+        status_code=response.status_code,
+        headers=_sanitize_response_headers(dict(response.headers)),
+    )
+
 @app.api_route("/{service}/{path:path}", methods=[method.value for method in RequestMethod])
 async def reverse_proxy(service: str, path: str, request: Request):
     """Advanced reverse proxy with intelligent routing and error handling."""
@@ -313,49 +411,45 @@ async def reverse_proxy(service: str, path: str, request: Request):
     full_url = f"{service_url}/{path}"
 
     try:
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(gateway_settings.REQUEST_TIMEOUT),
-            limits=httpx.Limits(
-                max_keepalive_connections=gateway_settings.MAX_CONNECTIONS
-            ),
-        ) as client:
-            body = await request.body()
-            headers = dict(request.headers)
-            headers.pop("host", None)
-
-            start_time = time.time()
-            try:
-                response = await client.request(
-                    method=request.method,
-                    url=full_url,
-                    headers=headers,
-                    content=body,
-                )
-            except httpx.RequestError as e:
-                service_router.circuit_breaker.record_failure(service_type)
-                logger.error(f"Request to {service} failed: {e}")
-                raise
-
-            request_duration = time.time() - start_time
-
-            logger.info(
-                f"Proxied request to {service}: "
-                f"method={request.method}, "
-                f"path={path}, "
-                f"duration={request_duration:.2f}s, "
-                f"status={response.status_code}"
-            )
-
-            return FastAPIResponse(
-                content=response.content,
-                status_code=response.status_code,
-                headers=dict(response.headers),
-            )
+        return await _proxy_to_url(full_url, request)
     except httpx.RequestError as e:
+        service_router.circuit_breaker.record_failure(service_type)
         logger.error(f"Proxy request failed for {service}: {e}")
         return JSONResponse(
             status_code=503, content={"detail": f"Service {service} is unavailable"}
         )
+
+# Explicit routes to the monolith (MCP service) via /api prefix
+@app.api_route("/api/mcp", methods=[method.value for method in RequestMethod])
+@app.api_route("/api/mcp/{path:path}", methods=[method.value for method in RequestMethod])
+async def proxy_mcp(path: str = "", request: Request = None):
+    upstream = f"{MONOLITH_API_URL}/mcp/{path}" if path else f"{MONOLITH_API_URL}/mcp"
+    return await _proxy_to_url(upstream, request)
+
+@app.api_route("/api/llm", methods=[method.value for method in RequestMethod])
+@app.api_route("/api/llm/{path:path}", methods=[method.value for method in RequestMethod])
+async def proxy_llm(path: str = "", request: Request = None):
+    upstream = f"{MONOLITH_API_URL}/llm/{path}" if path else f"{MONOLITH_API_URL}/llm"
+    return await _proxy_to_url(upstream, request)
+
+# Normalized top-level routes for public API
+@app.api_route("/courses", methods=[method.value for method in RequestMethod])
+@app.api_route("/courses/{path:path}", methods=[method.value for method in RequestMethod])
+async def proxy_courses(path: str = "", request: Request = None):
+    upstream_base = service_router.get_service_url(ServiceType.COURSE)
+    if not upstream_base:
+        return JSONResponse(status_code=503, content={"detail": "course service unavailable"})
+    upstream = f"{upstream_base}/courses/{path}" if path else f"{upstream_base}/courses"
+    return await _proxy_to_url(upstream, request)
+
+@app.api_route("/recommendations", methods=[method.value for method in RequestMethod])
+@app.api_route("/recommendations/{path:path}", methods=[method.value for method in RequestMethod])
+async def proxy_recommendations(path: str = "", request: Request = None):
+    upstream_base = service_router.get_service_url(ServiceType.RECOMMENDATION)
+    if not upstream_base:
+        return JSONResponse(status_code=503, content={"detail": "recommendation service unavailable"})
+    upstream = f"{upstream_base}/recommendations/{path}" if path else f"{upstream_base}/recommendations"
+    return await _proxy_to_url(upstream, request)
 
 
 if __name__ == "__main__":

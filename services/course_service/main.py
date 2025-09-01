@@ -35,10 +35,15 @@ app = FastAPI(
     version=settings.API_VERSION,
 )
 
-# Add CORS middleware
+# Add CORS middleware (parse CSV string to list for dev)
+cors_origins = (
+    settings.BACKEND_CORS_ORIGINS
+    if settings.BACKEND_CORS_ORIGINS
+    else [o.strip() for o in settings.CORS_ORIGINS.split(",") if o.strip()]
+)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

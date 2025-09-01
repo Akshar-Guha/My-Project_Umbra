@@ -12,3 +12,15 @@ python-json-logger==2.0.7
 redis==5.0.1
 jsonschema==4.22.0
 python-multipart==0.0.9
+uvloop==0.20.0
+httptools==0.6.1
+gunicorn==21.2.0
+tenacity==8.2.3
+
+# Security and authentication
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+
+# Configuration and utilities
+python-dotenv==1.0.0
+requests==2.31.0

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import QuizGenerator from './QuizGenerator';
+import { addCourse, CourseCreatePayload } from '../services/api';
 import CourseRecommendations from './CourseRecommendations';
 import LLMContentGenerator from './LLMContentGenerator';
 import AjentXCodeReviewer from './AjentXCodeReviewer';
@@ -8,6 +9,14 @@ type ActiveTab = 'quiz' | 'recommendations' | 'llm' | 'ajentx';
 
 const MCPDashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('quiz');
+  const [addCourseOpen, setAddCourseOpen] = useState(false);
+  const [newCourse, setNewCourse] = useState<CourseCreatePayload>({
+    title: '',
+    description: '',
+    url: ''
+  });
+  const [addCourseError, setAddCourseError] = useState<string | null>(null);
+  const [addCourseLoading, setAddCourseLoading] = useState(false);
 
   const tabs = [
     {
@@ -90,11 +99,83 @@ const MCPDashboard: React.FC = () => {
           </div>
 
           {/* Tab Description */}
-          <div className="px-6 py-4 bg-gray-50 border-b">
+          <div className="px-6 py-4 bg-gray-50 border-b flex items-center justify-between">
             <p className="text-sm text-gray-600">
               {tabs.find(tab => tab.id === activeTab)?.description}
             </p>
+            <button
+              onClick={() => setAddCourseOpen(true)}
+              className="px-3 py-1 text-sm font-medium text-white bg-green-600 rounded hover:bg-green-700"
+            >
+              + Add Course
+            </button>
           </div>
+
+          {/* Add Course Modal */}
+          {addCourseOpen && (
+            <div className="p-6 border-b">
+              <h3 className="text-lg font-semibold mb-4">Add Course</h3>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Title</label>
+                  <input className="w-full border rounded px-3 py-2" value={newCourse.title} onChange={e=>setNewCourse({...newCourse, title:e.target.value})} />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">URL</label>
+                  <input className="w-full border rounded px-3 py-2" value={newCourse.url} onChange={e=>setNewCourse({...newCourse, url:e.target.value})} />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                  <textarea className="w-full border rounded px-3 py-2" rows={3} value={newCourse.description} onChange={e=>setNewCourse({...newCourse, description:e.target.value})} />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Instructor</label>
+                  <input className="w-full border rounded px-3 py-2" value={newCourse.instructor||''} onChange={e=>setNewCourse({...newCourse, instructor:e.target.value})} />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Difficulty</label>
+                  <select className="w-full border rounded px-3 py-2" value={newCourse.difficulty_level||''} onChange={e=>setNewCourse({...newCourse, difficulty_level:e.target.value})}>
+                    <option value=""/> 
+                    <option value="Beginner">Beginner</option>
+                    <option value="Intermediate">Intermediate</option>
+                    <option value="Advanced">Advanced</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+                  <input className="w-full border rounded px-3 py-2" value={newCourse.category||''} onChange={e=>setNewCourse({...newCourse, category:e.target.value})} />
+                </div>
+              </div>
+              {addCourseError && <p className="text-red-600 mt-3 text-sm">{addCourseError}</p>}
+              <div className="mt-4 flex gap-2">
+                <button
+                  onClick={async ()=>{
+                    setAddCourseError(null);
+                    if(!newCourse.title.trim()||!newCourse.url.trim()||!newCourse.description.trim()){
+                      setAddCourseError('Title, URL and Description are required');
+                      return;
+                    }
+                    setAddCourseLoading(true);
+                    try{
+                      await addCourse(newCourse);
+                      setAddCourseOpen(false);
+                      setNewCourse({title:'',description:'',url:''});
+                    }catch(e){
+                      setAddCourseError('Failed to add course');
+                      console.error(e);
+                    }finally{
+                      setAddCourseLoading(false);
+                    }
+                  }}
+                  className="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700 disabled:bg-gray-400"
+                  disabled={addCourseLoading}
+                >
+                  {addCourseLoading? 'Saving...' : 'Save Course'}
+                </button>
+                <button onClick={()=>setAddCourseOpen(false)} className="px-4 py-2 bg-gray-200 rounded">Cancel</button>
+              </div>
+            </div>
+          )}
 
           {/* Active Component */}
           <div className="p-6">

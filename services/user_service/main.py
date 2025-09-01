@@ -145,6 +145,20 @@ async def create_user_endpoint(user: UserCreate, db: Session = Depends(get_db)):
     try:
         db_user = create_user(db=db, user=user)
         logger.info(f"Created user with ID: {db_user.id}")
+        # Publish event for downstream consumers
+        try:
+            if event_broker.is_connected():
+                await event_broker.publish_event(
+                    event_name="user.created",
+                    payload={
+                        "id": str(db_user.id),
+                        "username": db_user.username,
+                        "email": db_user.email,
+                    },
+                    exchange_name="umbra_events",
+                )
+        except Exception as e:
+            logger.warning(f"Failed to publish user.created event: {e}")
         return db_user
     except Exception as e:
         logger.error(f"Error creating user: {e}")
@@ -168,6 +182,21 @@ async def register_user(payload: RegisterRequest, db: Session = Depends(get_db))
         )
         db_user = create_user(db=db, user=user)
         logger.info(f"Registered user with ID: {db_user.id}")
+        # Publish event for registration
+        try:
+            if event_broker.is_connected():
+                await event_broker.publish_event(
+                    event_name="user.created",
+                    payload={
+                        "id": str(db_user.id),
+                        "username": db_user.username,
+                        "email": db_user.email,
+                        "source": "registration",
+                    },
+                    exchange_name="umbra_events",
+                )
+        except Exception as e:
+            logger.warning(f"Failed to publish user.created event: {e}")
         return RegisterResponse(id=db_user.id, user_identifier=db_user.username)
     except IntegrityError:
         # Race with another request or duplicate email

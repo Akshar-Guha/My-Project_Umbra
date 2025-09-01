@@ -48,5 +48,5 @@ WORKDIR /app/services/gateway
 # Expose the service port
 EXPOSE 8000
 
-# Run the application
-CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Run the application with gunicorn+uvicorn workers (env WEB_CONCURRENCY supported)
+CMD ["gunicorn", "main:app", "-k", "uvicorn.workers.UvicornWorker", "--workers", "3", "--threads", "1", "--timeout", "60", "--access-logfile", "-", "--error-logfile", "-", "--worker-tmp-dir", "/dev/shm", "--log-level", "info", "--bind", "0.0.0.0:8000", "--forwarded-allow-ips", ""]

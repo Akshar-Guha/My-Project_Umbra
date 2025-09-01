@@ -43,6 +43,7 @@ services:
     environment:
       - ENVIRONMENT=development
       - PYTHONPATH=/app:/app/src
+      - USER_SERVICE_JWT_SECRET=dev-shared-secret
       - USER_DATABASE_URL=postgresql://user_service:user_service_password@user-db:5432/user_db
       - RABBITMQ_URL=amqp://umbra_user:umbra_password@rabbitmq:5672/
       - REDIS_URL=redis://redis:6379
@@ -131,6 +132,22 @@ services:
       - recommendation-db
       - rabbitmq
       - redis
+
+
+  # MCP Service (dedicated)
+  mcp-service:
+    build:
+      context: .
+      dockerfile: services/mcp_service/Dockerfile
+    ports:
+      - "9000:8000"
+    environment:
+      - ENVIRONMENT=development
+      - PYTHONPATH=/app:/app/src
+      - JWT_SECRET_KEY=dev-shared-secret
+    volumes:
+      - ./src:/app/src
+      - ./shared:/app/shared
 
 
   notification-service:

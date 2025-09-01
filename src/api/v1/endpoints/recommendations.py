@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
 from sqlalchemy import inspect
 
 from src.data_engineering.db_utils import get_db
@@ -8,12 +8,26 @@ from src.model_development.recommendation.recommendation_model import (
     RecommendationModel,
 )
 from src.api.v1.schemas import Course
+from src.core.config import settings
+from redis.asyncio import Redis
 import logging
 from src.utils.logging_utils import log_api_request
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+# Lazy Redis client
+_redis: Optional[Redis] = None
+
+async def _get_redis() -> Optional[Redis]:
+    global _redis
+    if _redis is None and settings.REDIS_URL:
+        _redis = Redis.from_url(settings.REDIS_URL, decode_responses=True)
+    return _redis
+
+def _reco_cache_key(course_url: str, top_n: int) -> str:
+    return f"reco:course:{course_url}:n={top_n}"
 
 # Initialize the recommendation model globally
 # This ensures the model is loaded once when the application starts
@@ -83,6 +97,18 @@ async def get_course_recommendations(
     """
     logger.info(f"Received request for recommendations for course: {course_url}")
 
+    cache = await _get_redis()
+    key = _reco_cache_key(course_url, top_n)
+    if cache:
+        cached = await cache.get(key)
+        if cached:
+            try:
+                import json
+                data = json.loads(cached)
+                return [Course(**item) for item in data]
+            except Exception:
+                logger.warning("Failed to deserialize cached recommendations; ignoring cache")
+
     recommendations = reco_model.recommend_courses(course_url, db, top_n)
 
     if not recommendations:
@@ -117,4 +143,17 @@ async def get_course_recommendations(
     logger.info(
         f"Successfully generated {len(recommended_courses_schemas)} recommendations for {course_url}"
     )
+
+    # Populate cache with TTL and basic stampede protection
+    if cache:
+        import json
+        lock_key = f"{key}:lock"
+        have_lock = await cache.set(lock_key, "1", nx=True, ex=5)
+        try:
+            if have_lock:
+                await cache.set(key, json.dumps([c.model_dump() for c in recommended_courses_schemas]), ex=90)
+        finally:
+            if have_lock:
+                await cache.delete(lock_key)
+
     return recommended_courses_schemas

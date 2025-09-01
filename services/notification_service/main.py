@@ -47,6 +47,23 @@ async def _connect_broker_with_retry():
 async def startup_event():
     try:
         await _connect_broker_with_retry()
+        # Subscribe to user events to send notifications
+        if event_broker.is_connected():
+            async def _on_event(routing_key: str, payload: dict) -> None:
+                try:
+                    logger.info(f"Notification handler processing {routing_key}: {payload}")
+                    # Example side-effect: log welcome; extend to email/SMS provider
+                    if routing_key == "user.created":
+                        logger.info(f"Welcome notification scheduled for {payload.get('email')}")
+                except Exception as e:
+                    logger.error(f"Notification handler error: {e}")
+
+            await event_broker.subscribe(
+                queue_name="notification_service_queue",
+                routing_keys=["user.created"],
+                exchange_name="umbra_events",
+                on_event=_on_event,
+            )
     except Exception as e:
         logger.warning(f"Broker not available, continuing without it: {e}")
 

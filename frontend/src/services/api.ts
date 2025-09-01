@@ -1,17 +1,15 @@
 import axios from 'axios';
 import { Course, UserCreate } from '../types';
 
-const API_BASE_URL = (import.meta as any).env?.VITE_API_BASE_URL || '/api';
+// Force proxy in dev to avoid CORS and container hostnames
+const API_BASE_URL = '/api';
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
 });
 
 // Dedicated client for user service to bypass gateway for registration flow
-const USER_API_BASE_URL =
-  (import.meta as any).env?.VITE_USER_SERVICE_URL ||
-  (import.meta as any).env?.VITE_API_BASE_URL ||
-  '/api';
+const USER_API_BASE_URL = '/api';
 
 const userApiClient = axios.create({ baseURL: USER_API_BASE_URL });
 
@@ -73,6 +71,24 @@ export const getCourses = async (): Promise<Course[]> => {
     }
     throw err;
   }
+};
+
+export interface CourseCreatePayload {
+  title: string;
+  description: string;
+  url: string;
+  instructor?: string;
+  price?: number;
+  currency?: string;
+  difficulty_level?: string;
+  category?: string;
+  platform?: string;
+}
+
+export const addCourse = async (course: CourseCreatePayload): Promise<Course[]> => {
+  // Backend expects a list payload; send single-item array
+  const response = await apiClient.post('/courses', [course]);
+  return response.data;
 };
 
 // MCP-related API functions

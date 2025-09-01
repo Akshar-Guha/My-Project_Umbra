@@ -66,7 +66,8 @@ class Settings(BaseSettings):
     SSL_KEY_FILE: str = os.getenv("SSL_KEY_FILE", "key.pem")
 
     # CORS Configuration
-    CORS_ORIGINS: str = Field(default="http://localhost:3000,http://localhost:8080")
+    # Comma-separated list for dev CORS; include 3001 for Vite alt port
+    CORS_ORIGINS: str = Field(default="http://localhost:3000,http://localhost:3001,http://localhost:8080")
 
     # Webhook Configuration
     WEBHOOK_SECRET_KEY: str = os.getenv(

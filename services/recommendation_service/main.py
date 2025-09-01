@@ -42,17 +42,21 @@ add_exception_handlers(app, service_name="recommendation-service")
 # Include routers
 app.include_router(recommendations.router, prefix="/recommendations", tags=["recommendations"])
 
-# Event broker and hooks setup
-event_broker = EventBroker(settings.RABBITMQ_URL)
+# Event broker and hooks setup (optional in local dev)
+event_broker = EventBroker(settings.RABBITMQ_URL or "")
 
 @app.on_event("startup")
 async def startup_event():
     try:
-        await event_broker.connect()
-        logger.info("Event broker connected successfully")
+        if settings.RABBITMQ_URL:
+            await event_broker.connect()
+            logger.info("Event broker connected successfully")
+        else:
+            logger.info("RABBITMQ_URL not set; starting without event broker (dev mode)")
     except Exception as e:
+        # Do not block service startup if broker is unavailable in development
         logger.error(f"Failed to connect to event broker: {e}")
-        raise
+        logger.warning("Continuing without event broker connection. Messaging features will be disabled.")
 
 @app.on_event("shutdown")
 async def shutdown_event():
@@ -80,7 +84,7 @@ def readiness_check():
     except Exception as e:
         logger.error(f"DB readiness check failed: {e}")
 
-    broker_ok = event_broker.is_connected()
+    broker_ok = (not settings.RABBITMQ_URL) or event_broker.is_connected()
     status = "ready" if db_ok and broker_ok else "not_ready"
     return {
         "status": status,

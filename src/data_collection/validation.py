@@ -1,6 +1,6 @@
-from src.core.logging_config import setup_logging
+import logging
 
-logger = setup_logging()
+logger = logging.getLogger(__name__)
 
 
 def validate_scraped_data(data: dict) -> bool:

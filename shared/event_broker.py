@@ -1,7 +1,7 @@
 import asyncio
 import json
 import logging
-from typing import Optional
+from typing import Optional, Callable, Awaitable, List
 
 import aio_pika
 from aio_pika import Message
@@ -103,6 +103,62 @@ class EventBroker:
             )
         except Exception as e:
             logger.error(f"Failed to publish event '{event_name}': {e}", exc_info=True)
+            raise
+
+    async def subscribe(
+        self,
+        queue_name: str,
+        routing_keys: List[str],
+        exchange_name: str = "umbra_events",
+        exchange_type: ExchangeType = ExchangeType.TOPIC,
+        on_event: Optional[Callable[[str, dict], Awaitable[None]]] = None,
+    ) -> None:
+        """
+        Declare an exchange and queue, bind routing keys, and start consuming.
+
+        Args:
+            queue_name: Durable queue name unique per service
+            routing_keys: List of routing keys (e.g., ["user.created"]) to bind
+            exchange_name: Exchange to bind to
+            exchange_type: Exchange type (topic by default)
+            on_event: Async callback receiving (routing_key, payload_dict)
+        """
+        if not self.is_connected() or self._channel is None:
+            logger.error("Cannot subscribe: Event broker is not connected.")
+            raise ConnectionError("Event broker is not connected.")
+
+        try:
+            exchange = await self._channel.declare_exchange(
+                exchange_name, exchange_type, durable=True
+            )
+            queue = await self._channel.declare_queue(queue_name, durable=True)
+
+            for routing_key in routing_keys:
+                await queue.bind(exchange=exchange, routing_key=routing_key)
+                logger.info(
+                    f"Queue '{queue_name}' bound to '{exchange_name}' with key '{routing_key}'"
+                )
+
+            async def _consumer(message: aio_pika.abc.AbstractIncomingMessage):
+                async with message.process(requeue=False):
+                    try:
+                        payload_text = message.body.decode("utf-8") if message.body else "{}"
+                        payload = json.loads(payload_text) if payload_text else {}
+                        routing_key = message.routing_key or ""
+                        logger.info(
+                            f"Consumed event '{routing_key}' with payload size {len(message.body or b'')}")
+                        if on_event is not None:
+                            await on_event(routing_key, payload)
+                    except Exception as e:
+                        logger.error(f"Consumer error: {e}", exc_info=True)
+                        # Let process() context handle nack without requeue
+
+            await queue.consume(_consumer, no_ack=False)
+            logger.info(
+                f"Subscribed to exchange '{exchange_name}' with queue '{queue_name}'"
+            )
+        except Exception as e:
+            logger.error(f"Failed to subscribe: {e}", exc_info=True)
             raise
 
 
